@@ -221,6 +221,10 @@ impl Server {
         response(&self.output, id, Instant::now() + RPC_DEADLINE)
     }
 
+    pub(super) fn running(&mut self) -> bool {
+        matches!(self.process.0.try_wait(), Ok(None))
+    }
+
     pub(super) fn account(&mut self) -> Result<Value> {
         self.request("account/read", json!({"refreshToken":false}))
     }

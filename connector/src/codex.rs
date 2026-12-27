@@ -7,6 +7,8 @@ mod auth;
 pub(crate) mod billing;
 mod rpc;
 mod usage;
+mod warm;
+pub(crate) use warm::Warm;
 
 use crate::platform;
 use anyhow::{Context, Result, ensure};

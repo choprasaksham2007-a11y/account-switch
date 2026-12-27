@@ -17,19 +17,20 @@ const MAX_WORKERS: usize = 5;
 pub(crate) struct Progress {
     pub cancelled: AtomicBool,
     latest: Mutex<Option<Value>>,
+    warm: Option<codex::Warm>,
 }
 impl Progress {
     pub(crate) fn state(&self, store: &Store) -> Result<Value> {
-        let current = store.state()?;
-        if current["locked"] == true {
+        let current = store.read()?;
+        if current.security.locked() {
             self.cancelled.store(true, Ordering::Release);
-            return Ok(current);
+            return Ok(current.view());
         }
         let cached = self
             .latest
             .lock()
             .map_err(|_| anyhow::anyhow!("Refresh stopped."))?;
-        Ok(cached.clone().unwrap_or(current))
+        Ok(cached.clone().unwrap_or_else(|| current.view()))
     }
     fn show(&self, db: &Index, done: usize, total: usize, start: Instant) {
         let mut view = db.view();
@@ -46,8 +47,17 @@ pub(crate) struct Running {
     join: Option<thread::JoinHandle<Result<Value>>>,
 }
 impl Running {
-    pub(crate) fn start(store: &Store, id: Option<Uuid>, automatic: bool) -> Result<Self> {
-        let db = store.read()?;
+    pub(crate) fn start(
+        store: &Store,
+        id: Option<Uuid>,
+        automatic: bool,
+        pool: &codex::Warm,
+    ) -> Result<Self> {
+        // Claim the writer before publishing the initial count. If another
+        // manager is changing profiles, report busy without drawing stale data.
+        let begin = Instant::now();
+        let lease = store.lock()?;
+        let mut db = store.read()?;
         ensure!(!db.security.locked(), "Unlock Account Switch first.");
         ensure!(
             !automatic || db.settings.monitor,
@@ -56,7 +66,17 @@ impl Running {
         if let Some(key) = id {
             db.pos(key)?;
         }
-        let progress = Arc::new(Progress::default());
+        if !automatic {
+            db.security.touch();
+        }
+        let warm = !automatic && !db.security.has_pin() && !db.settings.auto_reset;
+        if !warm {
+            pool.clear();
+        }
+        let progress = Arc::new(Progress {
+            warm: warm.then(|| pool.clone()),
+            ..Progress::default()
+        });
         progress.show(
             &db,
             0,
@@ -65,24 +85,22 @@ impl Running {
         );
         let watch = progress.clone();
         let writer = store.clone();
-        let join=thread::Builder::new().name("usage-batch".into()).spawn(move||{
-            let _lease=writer.lock()?;
-            let mut db=writer.read()?;
-            ensure!(!db.security.locked(),"Unlock Account Switch first.");
-            ensure!(!automatic || db.settings.monitor,"Background checks are disabled.");
-            if !automatic{db.security.touch();}
-            let begin=Instant::now();
-            let stats=writer.refresh_batch(&mut db,id,true,Some(&watch))?;
-            writer.save(&db)?;
-            if writer.record(&db,None,None).is_err(){
-                db.event("Local history could not be updated");
-                let _=writer.save(&db);
-            }
-            let mut state=db.view();
-            state["refreshStats"]=json!({"finished":stats,"elapsedMs":begin.elapsed().as_millis(),
-                "cancelled":watch.cancelled.load(Ordering::Acquire)});
-            Ok(state)
-        })?;
+        let join = thread::Builder::new()
+            .name("usage-batch".into())
+            .spawn(move || {
+                let _guard = lease;
+                let done = writer.refresh_batch(&mut db, id, true, Some(&watch))?;
+                writer.save(&db)?;
+                if writer.record(&db, None, None).is_err() {
+                    db.event("Local history could not be updated");
+                    let _ = writer.save(&db);
+                }
+                Ok(json!({
+                    "finished":done,
+                    "elapsedMs":begin.elapsed().as_millis(),
+                    "cancelled":watch.cancelled.load(Ordering::Acquire)
+                }))
+            })?;
         Ok(Self {
             progress,
             join: Some(join),
@@ -164,6 +182,7 @@ impl Store {
         a: &Account,
         encrypted: bool,
         reset: Option<&AtomicBool>,
+        reuse: Option<&codex::Warm>,
     ) -> Result<Value> {
         let home = self.home(a.id);
         let saved = if a.active && a.provider == Provider::Codex {
@@ -187,7 +206,7 @@ impl Store {
                         "Login changed outside Account Switch. Register current."
                     );
                 }
-                let usage = codex::usage(dir, reset, &home)?;
+                let usage = codex::usage(dir, reset, &home, reuse.filter(|_| a.active))?;
                 ensure!(
                     codex::identity(dir)?["key"] == a.key,
                     "Profile changed during refresh."
@@ -232,6 +251,9 @@ impl Store {
         jobs.sort_by_key(|(_, a)| (!a.active, a.provider != Provider::Codex, !a.pinned));
         let auto = allow_reset && db.settings.auto_reset;
         let encrypted = db.security.encrypted;
+        let warm = progress
+            .and_then(|p| p.warm.as_ref())
+            .filter(|_| !db.security.has_pin() && !auto);
         let mut consumed = 0u64;
         let mut done = 0;
         // Only the opt-in redemption step is serialized. Verification never
@@ -243,7 +265,7 @@ impl Store {
             |(index, a)| {
                 (
                     *index,
-                    self.read_usage(a, encrypted, auto.then_some(cancel)),
+                    self.read_usage(a, encrypted, auto.then_some(cancel), warm),
                 )
             },
             |(index, result)| {

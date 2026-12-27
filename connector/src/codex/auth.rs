@@ -285,6 +285,10 @@ impl Credential {
         atomic_write(&home.join("auth.json"), &self.bytes)
     }
 
+    pub(super) fn fingerprint(&self) -> [u8; 32] {
+        Sha256::digest(&*self.bytes).into()
+    }
+
     pub(super) fn verify(&self, home: &Path) -> Result<()> {
         let read_back = Self::read(home)?;
         ensure!(

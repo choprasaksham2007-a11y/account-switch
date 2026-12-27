@@ -76,14 +76,24 @@ struct Host {
     db: Store,
     login: Option<Login>,
     refresh: Option<store::refresh::Running>,
+    warm: codex::Warm,
 }
 impl Host {
     fn request(&mut self, req: Request) -> Result<Value> {
         if let Some(task) = self.refresh.take() {
             if task.finished() {
-                let result = task.finish(false)?;
+                let stats = task.finish(false)?;
                 if matches!(req, Request::Status {}) {
-                    return Ok(result);
+                    // A second manager could have switched or locked the store
+                    // since completion. Never replay an old unlocked snapshot.
+                    let mut fresh = self.db.state()?;
+                    if fresh["locked"] == true || fresh["security"]["pin"] == true {
+                        self.warm.clear();
+                    }
+                    if fresh["locked"] != true {
+                        fresh["refreshStats"] = stats;
+                    }
+                    return Ok(fresh);
                 }
                 // A newly requested refresh must not return the last batch's result.
             } else if matches!(req, Request::Status {} | Request::Startrefresh { .. }) {
@@ -96,6 +106,15 @@ impl Host {
             } else {
                 task.finish(true)?;
             }
+        }
+        if !matches!(
+            req,
+            Request::Status {}
+                | Request::Asset { .. }
+                | Request::History {}
+                | Request::Startrefresh { .. }
+        ) {
+            self.warm.clear();
         }
         let mut info = None;
         if self.login.as_ref().is_some_and(|x| x.join.is_finished()) {
@@ -113,7 +132,7 @@ impl Host {
                 _ => anyhow::bail!("Finish or cancel sign-in first."),
             }
         } else if let Request::Startrefresh { id, automatic } = req {
-            let task = store::refresh::Running::start(&self.db, id, automatic)?;
+            let task = store::refresh::Running::start(&self.db, id, automatic, &self.warm)?;
             let state = task.state(&self.db)?;
             self.refresh = Some(task);
             return Ok(state);
@@ -129,6 +148,9 @@ impl Host {
             return self.db.run(req);
         }
         let mut state = self.db.state()?;
+        if state["locked"] == true || state["security"]["pin"] == true {
+            self.warm.clear();
+        }
         if self.login.is_some() {
             state["busy"] = "login".into();
         } else if let Some(result) = info {
@@ -193,6 +215,7 @@ fn execute(args: &[String]) -> Result<()> {
             db: Store::local()?,
             login: None,
             refresh: None,
+            warm: Default::default(),
         };
         return host.serve(io::stdin().lock(), io::stdout());
     }
@@ -314,6 +337,7 @@ mod tests {
             },
             login: None,
             refresh: None,
+            warm: Default::default(),
         };
         let mut b = vec![];
         let mut out = vec![];

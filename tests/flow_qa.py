@@ -63,17 +63,15 @@ pub fn reopen_desktop() -> Result<()> { mark("open ")?; Ok(()) }
     # check the active login without consuming an automatic reset.
     usage=code/"codex"/"usage.rs"
     body=usage.read_text("utf-8")
-    signature="pub fn usage(home: &Path, reset: Option<&AtomicBool>, log_dir: &Path) -> Result<Value> {"
-    assert body.count(signature)==1
-    usage.write_text(body.replace(signature, r"""
-pub fn usage(home:&Path,reset:Option<&AtomicBool>,_log_dir:&Path)->Result<Value>{
+    signature=body[body.index("pub fn usage("):body.index("{", body.index("pub fn usage("))+1]
+    assert body.count(signature)==1 and "reset:" in signature and "reuse:" in signature
+    usage.write_text(body.replace(signature, signature+r"""
     let root=Path::new(env!("ISOLATED_TEST"));
-    ensure!(home==root.join("sandbox") && reset.is_none(),"Unexpected check");
+    ensure!(home==root.join("sandbox") && reset.is_none() && reuse.is_none(),"Unexpected check");
     ensure!(!root.join("offline").exists(),"Offline fixture");
     Ok(json!({"thirty":56,"consumed":0}))
 }
-fn unused_usage(home: &Path, reset: Option<&AtomicBool>, log_dir: &Path) -> Result<Value> {
-"""),encoding="utf-8")
+""" + signature.replace("pub fn usage(", "fn unused_usage(")),encoding="utf-8")
     # Keep the byte framing, transport, store and switch code. Replace the
     # entry point to avoid any home/installer path, even if invoked directly.
     main=code/"main.rs"
@@ -103,7 +101,7 @@ fn main() -> Result<()> {
     ensure!(allowed(&std::env::args().skip(1).collect::<Vec<_>>()),"Test origin only.");
     let base=std::path::Path::new(env!("ISOLATED_TEST"));
     let db=Store{root:base.join("data"),active:base.join("sandbox")};
-    Host{db,login:None,refresh:None}.serve(io::stdin().lock(),io::stdout())
+    Host{db,login:None,refresh:None,warm:Default::default()}.serve(io::stdin().lock(),io::stdout())
 }
 """,encoding="utf-8")
     # This harness cannot put an image over any real window, change

@@ -115,7 +115,7 @@ impl Engine {
         let stop = closing.clone();
         let thread=std::thread::Builder::new().name("account-switch-worker".into()).spawn(move||{
             let Some(db)=store else{return};
-            let mut host=Host{db,login:None,refresh:None};
+            let mut host=Host{db,login:None,refresh:None,warm:Default::default()};
             let mut layer=Companion::default();
             let publish=|data:Value|{
                 let _=tx.send(data.to_string());

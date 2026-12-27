@@ -44,6 +44,7 @@ pub(super) fn run(check: bool) -> Result<()> {
         db,
         login: None,
         refresh: None,
+        warm: Default::default(),
     };
     let (mut input, mut out) = (io::stdin().lock(), io::stdout().lock());
     while let Some(buffer) = read_frame(&mut input)? {

@@ -40,6 +40,9 @@ impl Security {
         );
         Ok(())
     }
+    pub(super) fn has_pin(&self) -> bool {
+        self.pin_hash.is_some()
+    }
     pub(super) fn locked(&self) -> bool {
         let now = Utc::now().timestamp();
         self.pin_hash.is_some()

@@ -75,6 +75,7 @@ fn five_profile_refresh() -> Result<()> {
         db: store.clone(),
         login: None,
         refresh: None,
+        warm: Default::default(),
     };
     let start = Instant::now();
     let first = host.request(Request::Startrefresh {
@@ -120,6 +121,47 @@ fn five_profile_refresh() -> Result<()> {
             Some(99.0 - idx as f64)
         );
     }
+    // Only the active account may reuse its CLI. A second click still makes
+    // a new provider request. No private temporary profile is kept around.
+    let tally = |key: &str| fs::metadata(root.join(key)).unwrap().len();
+    assert!(host.warm.running());
+    assert_eq!(tally("started-5"), 2);
+    let active = Some(ids[4]);
+    let run = |host: &mut crate::Host| -> Result<()> {
+        let result = host.request(Request::Startrefresh {
+            id: active,
+            automatic: false,
+        })?;
+        assert_eq!(result["refreshing"]["total"], 1);
+        let start = Instant::now();
+        while !host.refresh.as_ref().unwrap().finished() {
+            ensure!(
+                start.elapsed() < Duration::from_secs(20),
+                "Refresh never finished."
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        Ok(())
+    };
+    run(&mut host)?;
+    assert_eq!(tally("started-5"), 2);
+    assert_eq!(tally("read-5"), 3);
+    // New Startrefresh without a final Status must start a new job. Even a
+    // same-identity local file rotation must drop the previously bound CLI.
+    let active_path = store.active.join("auth.json");
+    let mut rotated = original.clone();
+    rotated.push(b' ');
+    fs::write(&active_path, &rotated)?;
+    run(&mut host)?;
+    assert_eq!(tally("started-5"), 3);
+    assert_eq!(tally("read-5"), 4);
+    assert_eq!(
+        host.request(Request::Status {})?["refreshStats"]["finished"],
+        1
+    );
+    fs::write(&active_path, &original)?;
+    host.warm.clear();
+    assert!(!host.warm.running());
     fs::write(root.join("offline"), b"offline")?;
     let updated = store.run(Request::Refresh {
         id: None,

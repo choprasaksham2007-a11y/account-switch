@@ -81,6 +81,15 @@ fn read_only_status_does_not_create_state_or_expose_private_fields() -> Result<(
     assert_eq!(empty["settings"]["autoReset"], false);
     assert!(!store.root.exists());
     assert!(!store.active.exists());
+    #[cfg(target_os = "macos")]
+    {
+        // This test checks the public view, not the user's login keychain.
+        // A second, independently built harness must never request access
+        // to a Keychain entry owned by the first one on a headless runner.
+        assert_eq!(empty["security"]["encrypted"], true);
+        platform::private_dir(&store.root)?;
+        store.save(&Index::fresh(false))?;
+    }
     let id = register(&store, "alex", 1)?;
     let view = store.state()?;
     let row = &view["accounts"][0];
