@@ -434,13 +434,16 @@ fn mock_cli_process_roundtrip() -> Result<()> {
     fs::rename(home.join("auth.json"), home.join("fixture-login.json"))?;
     let user = login(&home, &AtomicBool::new(false))?;
     assert_eq!(user["email"], "sam@example.test");
-    let ordinary = usage(&home, false, &dir)?;
+    let ordinary = usage(&home, None, &dir)?;
     assert_eq!(ordinary["five"], 13);
     assert_eq!(ordinary["weekly"], 78);
     assert_eq!(ordinary["resets"], 1);
     assert_eq!(ordinary["consumed"], 0);
     assert!(!home.join("reset-happened").exists());
-    let refreshed = usage(&home, true, &dir)?;
+    let cancelled = usage(&home, Some(&AtomicBool::new(true)), &dir)?;
+    assert_eq!(cancelled["consumed"], 0);
+    assert!(!home.join("reset-happened").exists());
+    let refreshed = usage(&home, Some(&AtomicBool::new(false)), &dir)?;
     assert_eq!(refreshed["consumed"], 1);
     assert_eq!(refreshed["resets"], 0);
     assert_eq!(refreshed["five"], 100);

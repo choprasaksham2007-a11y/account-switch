@@ -55,8 +55,8 @@ impl Companion {
                 })
             });
         let wanted = !self.paused
-            && state["locked"] != true
-            && (wallpaper || settings["tray"] == true || settings["widget"] == true);
+            && (settings["tray"] == true
+                || (state["locked"] != true && (wallpaper || settings["widget"] == true)));
         if !wanted {
             if self.running {
                 companion::stop();
@@ -115,7 +115,7 @@ impl Engine {
         let stop = closing.clone();
         let thread=std::thread::Builder::new().name("account-switch-worker".into()).spawn(move||{
             let Some(db)=store else{return};
-            let mut host=Host{db,login:None};
+            let mut host=Host{db,login:None,refresh:None};
             let mut layer=Companion::default();
             let publish=|data:Value|{
                 let _=tx.send(data.to_string());

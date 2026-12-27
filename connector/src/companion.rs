@@ -17,5 +17,7 @@ pub fn stop() {
     #[cfg(windows)]
     windows::stop();
 }
+#[cfg(all(windows, feature = "desktop"))]
+pub(crate) use windows::can_hide;
 #[cfg(windows)]
-pub(crate) use windows::preview;
+pub(crate) use windows::{locate, preview};

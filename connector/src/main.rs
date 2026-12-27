@@ -75,9 +75,28 @@ struct Login {
 struct Host {
     db: Store,
     login: Option<Login>,
+    refresh: Option<store::refresh::Running>,
 }
 impl Host {
     fn request(&mut self, req: Request) -> Result<Value> {
+        if let Some(task) = self.refresh.take() {
+            if task.finished() {
+                let result = task.finish(false)?;
+                if matches!(req, Request::Status {}) {
+                    return Ok(result);
+                }
+                // A newly requested refresh must not return the last batch's result.
+            } else if matches!(req, Request::Status {} | Request::Startrefresh { .. }) {
+                let state = task.state(&self.db);
+                self.refresh = Some(task);
+                return state;
+            } else if matches!(req, Request::Asset { .. } | Request::History {}) {
+                self.refresh = Some(task);
+                return self.db.run(req);
+            } else {
+                task.finish(true)?;
+            }
+        }
         let mut info = None;
         if self.login.as_ref().is_some_and(|x| x.join.is_finished()) {
             let task = self.login.take().unwrap();
@@ -93,6 +112,11 @@ impl Host {
                 Request::Status {} => {}
                 _ => anyhow::bail!("Finish or cancel sign-in first."),
             }
+        } else if let Request::Startrefresh { id, automatic } = req {
+            let task = store::refresh::Running::start(&self.db, id, automatic)?;
+            let state = task.state(&self.db)?;
+            self.refresh = Some(task);
+            return Ok(state);
         } else if let Request::Login { provider } = req {
             let db = self.db.clone();
             let cancel = Arc::new(AtomicBool::new(false));
@@ -168,6 +192,7 @@ fn execute(args: &[String]) -> Result<()> {
         let mut host = Host {
             db: Store::local()?,
             login: None,
+            refresh: None,
         };
         return host.serve(io::stdin().lock(), io::stdout());
     }
@@ -288,6 +313,7 @@ mod tests {
                 active: temp.path().join("dummy"),
             },
             login: None,
+            refresh: None,
         };
         let mut b = vec![];
         let mut out = vec![];

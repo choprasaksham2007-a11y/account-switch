@@ -27,6 +27,7 @@ async function initialize(){
     const date=minutes=>new Date(Date.now()+minutes*60000).toISOString();
     const state=demoState({language,monitor:true,tray:false,rows:5},native);
     state.platform=mac?'macos':'windows';
+    state.capabilities.fastRefresh=true;
     state.security.encrypted=true;
     const [first,second,third]=state.accounts;
     window.bill={checkedAt:date(-1),active:true,plan:'Team',willRenew:true,
@@ -57,6 +58,26 @@ const api={id:'fixture',getManifest:()=>({version:'0.4.0'}),onMessage:{addListen
         if(window.fail===msg.op)return {ok:false,error:window.diagnostic};
         const profile=model.accounts.find(a=>a.id===msg.id);
         switch(msg.op){
+            case 'startrefresh':
+                model.refreshing={done:0,total:msg.id?1:model.accounts.length,elapsedMs:0};
+                window.pollNumber=0;
+                window.only=msg.id;
+                break;
+            case 'status':
+                if(model.refreshing){
+                    window.pollNumber++;
+                    if(window.pollNumber===1){
+                        const selected=window.only?model.accounts.find(a=>a.id===window.only):model.accounts[0];
+                        selected.usage.five=19;
+                        model.refreshing.done=1;
+                        model.refreshing.elapsedMs=122;
+                    }else if(window.finishRefresh){
+                        model.accounts[1].usage.weekly=41;
+                        model.refreshStats={elapsedMs:888,finished:model.refreshing.total};
+                        delete model.refreshing;
+                    }
+                }
+                break;
             case 'history':return {ok:true,state:{history:model.history}};
             case 'asset':return {ok:true,state:{asset:art}};
             case 'settings':model.settings=msg.settings;break;
@@ -343,6 +364,23 @@ def compact_checks(browser,origin,path):
     print('PASS five-language layout for popup and side panel with live, cached and unknown billing')
 
 
+def refresh_checks(browser,origin):
+    for native,mac in [(True,False),(True,True),(False,False)]:
+        f=Fixture(browser,origin,native=native,mac=mac)
+        p=f.page
+        f.click('Refresh usage')
+        p.wait_for_function("()=>document.querySelector('.hero .gauge.five .percent')?.textContent==='19%'")
+        assert p.evaluate("!!model.refreshing && model.refreshing.done===1 && !document.querySelector('#app').inert")
+        f.click('Refresh usage')
+        assert p.evaluate("messages.filter(m=>m.op==='startrefresh').length===1")
+        p.evaluate("window.finishRefresh=true")
+        p.wait_for_function("()=>!model.refreshing&&!document.querySelector('#message .spinner')")
+        assert p.evaluate("messages.filter(m=>m.op==='status').length>=3")
+        assert p.evaluate("!messages.some(m=>['switch','security'].includes(m.op))")
+        f.close()
+    print('PASS partial quota state, manual refresh deduplication, no interface lock, desktop and Chrome')
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--screenshots',type=Path)
@@ -356,6 +394,7 @@ def main():
                 browser=pw.chromium.launch()
                 try:
                     origin=f'http://127.0.0.1:{server.server_port}/'
+                    refresh_checks(browser,origin)
                     desktop_checks(browser,origin,folder)
                     mac_checks(browser,origin,folder)
                     compact_checks(browser,origin,folder)

@@ -3,8 +3,11 @@
 //! window. No handles to another process are used for drawing or mutation.
 use super::*;
 use crate::platform;
+mod locator;
 mod tracking;
+mod tray;
 use anyhow::{Context, ensure};
+pub(crate) use locator::locate;
 use std::{
     cell::{Cell, RefCell},
     mem::size_of,
@@ -43,6 +46,7 @@ static THREAD: Mutex<Option<thread::JoinHandle<()>>> = Mutex::new(None);
 const TRAY: u32 = WM_APP + 157;
 const LAYER: usize = 1;
 const WIDGET: usize = 2;
+const LOCATOR: usize = 4;
 const ANCHOR: usize = 3;
 thread_local! {
     static PAINT:RefCell<Surface>=RefCell::new(Surface::default());
@@ -216,29 +220,18 @@ fn menu(hwnd: HWND) {
             return;
         }
         let items = [
-            (1, "Account Switch"),
-            (2, "Refresh usage"),
-            (
-                3,
-                if PAUSED.get() {
-                    "Resume wallpaper"
-                } else {
-                    "Pause wallpaper"
-                },
-            ),
-            (
-                4,
-                if HIDDEN.get() {
-                    "Show usage widget"
-                } else {
-                    "Hide usage widget"
-                },
-            ),
-            (5, "Lock profiles"),
-            (6, "Stop until next launch"),
+            (1, tray::text(0)),
+            (2, tray::text(1)),
+            (3, tray::text(if PAUSED.get() { 2 } else { 3 })),
+            (4, tray::text(if HIDDEN.get() { 4 } else { 5 })),
+            (5, tray::text(6)),
+            (7, tray::text(8)),
+            (6, tray::text(7)),
+            (8, tray::text(9)),
         ];
         for (id, s) in items {
-            if (id == 3 && !HAS_IMAGE.get())
+            if (id == 8 && !cfg!(feature = "desktop"))
+                || (id == 3 && !HAS_IMAGE.get())
                 || (id == 4 && !HAS_WIDGET.get())
                 || (id == 5 && !LOCKABLE.get())
             {
@@ -269,15 +262,22 @@ unsafe extern "system" fn window_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> 
     // SAFETY: the window class is private and all state is thread-local.
     unsafe {
         let kind = GetWindowLongPtrW(h, GWLP_USERDATA) as usize;
+        if kind == ANCHOR && tray::restarted(m) {
+            return 0;
+        }
         match m {
+            WM_PAINT if kind == LOCATOR => {
+                locator::paint(h);
+                0
+            }
             WM_PAINT => {
                 paint_window(h, kind);
                 0
             }
             WM_ERASEBKGND => 1,
-            WM_NCHITTEST if kind == LAYER => HTTRANSPARENT as LRESULT,
+            WM_NCHITTEST if kind == LAYER || kind == LOCATOR => HTTRANSPARENT as LRESULT,
             WM_NCHITTEST if kind == WIDGET => HTCAPTION as LRESULT,
-            WM_MOUSEACTIVATE if kind == LAYER => MA_NOACTIVATE as LRESULT,
+            WM_MOUSEACTIVATE if kind == LAYER || kind == LOCATOR => MA_NOACTIVATE as LRESULT,
             WM_NCRBUTTONUP | WM_CONTEXTMENU if kind == WIDGET => {
                 menu(h);
                 0
@@ -399,7 +399,7 @@ impl Window {
     fn new(kind: usize, cls: &[u16]) -> Result<Self> {
         let ex = WS_EX_TOOLWINDOW
             | match kind {
-                LAYER => WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED,
+                LAYER | LOCATOR => WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED,
                 WIDGET => WS_EX_TOPMOST | WS_EX_NOACTIVATE,
                 _ => 0,
             };
@@ -469,64 +469,10 @@ fn register_class() -> Result<Vec<u16>> {
     }
     Ok(cls)
 }
-struct Tray {
-    icon: NOTIFYICONDATAW,
-    present: bool,
-}
-impl Tray {
-    fn new(anchor: HWND) -> Self {
-        let mut icon = NOTIFYICONDATAW {
-            cbSize: size_of::<NOTIFYICONDATAW>() as u32,
-            hWnd: anchor,
-            uID: 1,
-            uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP,
-            uCallbackMessage: TRAY,
-            ..Default::default()
-        };
-        unsafe {
-            icon.hIcon = LoadIconW(
-                GetModuleHandleW(null()),
-                std::ptr::without_provenance::<u16>(1),
-            );
-            if icon.hIcon.is_null() {
-                icon.hIcon = LoadIconW(null_mut(), IDI_APPLICATION);
-            }
-        }
-        Self {
-            icon,
-            present: false,
-        }
-    }
-    fn update(&mut self, enabled: bool, tip: &str) {
-        if !enabled {
-            self.remove();
-            return;
-        }
-        let mut label = [0u16; 128];
-        for (a, b) in label.iter_mut().take(126).zip(tip.encode_utf16()) {
-            *a = b;
-        }
-        if self.present && label == self.icon.szTip {
-            return;
-        }
-        self.icon.szTip = label;
-        self.present = unsafe {
-            Shell_NotifyIconW(if self.present { NIM_MODIFY } else { NIM_ADD }, &self.icon) != 0
-        };
-    }
-    fn remove(&mut self) {
-        if self.present {
-            unsafe {
-                Shell_NotifyIconW(NIM_DELETE, &self.icon);
-            }
-            self.present = false;
-        }
-    }
-}
-impl Drop for Tray {
-    fn drop(&mut self) {
-        self.remove()
-    }
+use tray::Tray;
+#[cfg(feature = "desktop")]
+pub(crate) fn can_hide() -> bool {
+    tray::CAN_HIDE.load(Ordering::Acquire)
 }
 
 type Stamp = Option<(u64, SystemTime)>;
@@ -576,7 +522,7 @@ struct Status {
     saw_layer: bool,
 }
 impl Status {
-    fn clear(&mut self, layer: &Window, widget: &Window, tray: &mut Tray) {
+    fn clear(&mut self, layer: &Window, widget: &Window) {
         self.image = None;
         self.prev_bounds = None;
         self.widget = false;
@@ -585,7 +531,7 @@ impl Status {
         PAINT.with_borrow_mut(|ui| *ui = Surface::default());
         layer.hide();
         widget.hide();
-        tray.remove();
+        HAS_WIDGET.set(false);
     }
     fn update(
         &mut self,
@@ -596,7 +542,8 @@ impl Status {
     ) -> Result<()> {
         let state = store.state()?;
         if state["locked"] == true {
-            self.clear(layer, widget, tray);
+            self.clear(layer, widget);
+            tray.update(&state, "Account Switch");
             return Ok(());
         }
         let settings = &state["settings"];
@@ -604,20 +551,27 @@ impl Status {
         let active = state["accounts"].as_array().and_then(|a| {
             a.iter()
                 .find(|r| r["provider"] == "codex" && r["active"] == true)
+                .or_else(|| a.iter().find(|r| r["active"] == true))
         });
         let Some(row) = active else {
-            self.clear(layer, widget, tray);
+            self.clear(layer, widget);
+            tray.update(&state, "Account Switch");
             return Ok(());
         };
         let id = Uuid::parse_str(row["id"].as_str().context("Missing profile.")?)?;
         let style = &row["style"];
-        let label = if settings["privacy"] == true {
+        let fallback = if row["provider"] == "codex" {
             "Codex"
+        } else {
+            "Antigravity"
+        };
+        let label = if settings["privacy"] == true {
+            fallback
         } else {
             style["label"]
                 .as_str()
                 .filter(|s| !s.is_empty())
-                .unwrap_or("Codex")
+                .unwrap_or(fallback)
         };
         let usage = &row["usage"];
         let mut limit = None;
@@ -645,10 +599,7 @@ impl Status {
             ui.accent = accent;
             changed
         });
-        tray.update(
-            settings["tray"] == true,
-            &format!("Account Switch · {label} · {detail}"),
-        );
+        tray.update(&state, &format!("Account Switch · {label} · {detail}"));
         self.widget = settings["widget"] == true;
         HAS_WIDGET.set(self.widget);
         if changed && self.widget {
@@ -964,6 +915,11 @@ fn run(db: Store, ready: mpsc::SyncSender<Result<()>>) -> Result<()> {
             3 => PAUSED.set(!PAUSED.get()),
             4 => HIDDEN.set(!HIDDEN.get()),
             5 => emit("lock")?,
+            7 => locate(),
+            8 if cfg!(feature = "desktop") => {
+                emit("quit")?;
+                break;
+            }
             6 => {
                 emit("stop")?;
                 break;
@@ -973,7 +929,8 @@ fn run(db: Store, ready: mpsc::SyncSender<Result<()>>) -> Result<()> {
         let next = stamp(&db.root.join("index.json"));
         if next != rev || update.elapsed() >= Duration::from_secs(2) {
             if ui.update(&db, &layer, &widget, &mut tray).is_err() {
-                ui.clear(&layer, &widget, &mut tray);
+                ui.clear(&layer, &widget);
+                tray.remove();
             }
             rev = next;
             update = Instant::now();

@@ -8,7 +8,14 @@ impl Store {
             "Enable live subscription checks in Settings first."
         );
         let idx = db.pos(id)?;
-        let account = &mut db.accounts[idx];
+        self.read_subscription(&mut db.accounts[idx], db.security.encrypted, manual)
+    }
+    pub(super) fn read_subscription(
+        &self,
+        account: &mut Account,
+        encrypted: bool,
+        manual: bool,
+    ) -> Result<()> {
         ensure!(
             account.provider == Provider::Codex,
             "Subscription checks are only available for Codex."
@@ -38,7 +45,7 @@ impl Store {
         let saved = if account.active {
             None
         } else {
-            Some(self.working(account, db.security.encrypted)?)
+            Some(self.working(account, encrypted)?)
         };
         let home = saved
             .as_ref()

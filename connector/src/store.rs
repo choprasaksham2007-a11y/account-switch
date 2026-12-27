@@ -14,6 +14,7 @@ use uuid::Uuid;
 
 mod backup;
 mod history;
+pub(crate) mod refresh;
 mod security;
 mod subscriptions;
 mod theme;
@@ -128,6 +129,11 @@ impl Settings {
 #[serde(tag = "op", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Request {
     Status {},
+    Startrefresh {
+        id: Option<Uuid>,
+        #[serde(default)]
+        automatic: bool,
+    },
     Style {
         id: Uuid,
         style: Style,
@@ -348,7 +354,7 @@ impl Index {
         options["checkReleases"] = settings.check_releases.into();
         options["hideOnClose"] = settings.hide_on_close.into();
         json!({"version":VERSION,"platform":std::env::consts::OS,"accounts":accounts,
-            "capabilities":{"macProtection":cfg!(target_os="macos"),"zeroOpacity":true,"billing":true,"nativeDesktop":desktop,"startup":desktop,"updates":desktop},
+            "capabilities":{"fastRefresh":true,"macProtection":cfg!(target_os="macos"),"zeroOpacity":true,"billing":true,"nativeDesktop":desktop,"startup":desktop,"updates":desktop},
             "startup":desktop && platform::startup_enabled(),
             "release":if desktop{self.release.as_ref()}else{None},
                "settings":options,"log":if locked {&[][..]} else {self.log.as_slice()}, "locked":locked,"security":self.security.view()})
@@ -650,75 +656,18 @@ impl Store {
             })
         }))
     }
-    fn refresh(&self, db: &mut Index, only: Option<Uuid>, allow_reset: bool) -> Result<()> {
-        if let Some(id) = only {
-            db.pos(id)?;
-        }
-        let auto = allow_reset && db.settings.auto_reset;
-        let mut consumed = 0;
-        for a in &mut db.accounts {
-            if only.is_some_and(|id| id != a.id) {
-                continue;
-            }
-            let home = self.home(a.id);
-            let result = (|| -> Result<Value> {
-                let saved = if a.active && a.provider == Provider::Codex {
-                    None
-                } else {
-                    Some(self.working(a, db.security.encrypted)?)
-                };
-                let working = saved
-                    .as_ref()
-                    .map_or(self.active.as_path(), vault::Working::path);
-                let result = (|| -> Result<Value> {
-                    match a.provider {
-                        Provider::Codex => {
-                            let dir = working;
-                            let info = codex::identity(dir)?;
-                            ensure!(
-                                info["key"] == a.key,
-                                "Different login detected. Register the current account."
-                            );
-                            if !a.active && self.active.join("auth.json").try_exists()? {
-                                let live = codex::identity(&self.active)?;
-                                ensure!(
-                                    live["key"] != a.key,
-                                    "Login changed outside Account Switch. Register current."
-                                );
-                            }
-                            let usage = codex::usage(dir, auto, &home)?;
-                            ensure!(
-                                codex::identity(dir)?["key"] == a.key,
-                                "Profile changed during refresh."
-                            );
-                            Ok(usage)
-                        }
-                        Provider::Antigravity => ag::usage(working, a.active, &a.key),
-                    }
-                })();
-                if let Some(profile) = saved {
-                    profile.sync()?;
-                }
-                result
-            })();
-            match result {
-                Ok(usage) => {
-                    consumed += usage["consumed"].as_u64().unwrap_or_default();
-                    a.usage = Some(usage);
-                    a.error = None;
-                    a.updated_at = Some(Utc::now().to_rfc3339());
-                }
-                Err(e) => a.error = Some(crate::public_error(&e)),
-            }
-        }
-        if consumed > 0 {
-            db.event(&format!("Used {consumed} expiring reset(s)"));
-        }
-        Ok(())
-    }
     pub fn run(&self, req: Request) -> Result<Value> {
         if matches!(req, Request::Status {}) {
             return self.state();
+        }
+        if matches!(req, Request::Asset { .. } | Request::History {}) {
+            let db = self.read()?;
+            ensure!(!db.security.locked(), "Unlock Account Switch first.");
+            return match req {
+                Request::Asset { id, kind } => self.asset(&db, id, &kind),
+                Request::History {} => self.history_view(&db),
+                _ => unreachable!(),
+            };
         }
         if let Request::Register {
             provider,
@@ -906,20 +855,6 @@ impl Store {
                     "Background checks are disabled."
                 );
                 self.refresh(&mut db, id, true)?;
-                if db.settings.live_billing {
-                    let ids = db
-                        .accounts
-                        .iter()
-                        .filter(|a| a.provider == Provider::Codex && id.is_none_or(|i| i == a.id))
-                        .map(|a| a.id)
-                        .collect::<Vec<_>>();
-                    for item in ids {
-                        if self.subscription(&mut db, item, false).is_err() {
-                            let i = db.pos(item)?;
-                            db.accounts[i].subscription_error = Some("unavailable".into());
-                        }
-                    }
-                }
             }
             Request::Switch {
                 id,
@@ -962,6 +897,10 @@ impl Store {
                     }
                 }
                 let switch_ms = started.elapsed().as_millis();
+                #[cfg(windows)]
+                if !automatic && db.accounts[i].provider == Provider::Codex && db.settings.tray {
+                    crate::companion::locate();
+                }
                 let mut history_ok = self.record(&db, Some((id, switch_ms)), None).is_ok();
                 if verify {
                     // Account activation has already been committed. A slow or

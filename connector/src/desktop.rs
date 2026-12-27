@@ -51,6 +51,7 @@ pub(super) fn event(name: &str) -> bool {
         "lock" => 2,
         "refresh" => 3,
         "stop" => 4,
+        "quit" => 5,
         _ => return false,
     };
     unsafe { PostMessageW(owner as HWND, TRAY, id, 0) != 0 }
@@ -110,6 +111,10 @@ unsafe extern "system" fn procedure(h: HWND, m: u32, a: WPARAM, b: LPARAM) -> LR
                 0
             }
             WM_CLOSE => {
+                if crate::companion::can_hide() {
+                    ShowWindow(h, SW_HIDE);
+                    return 0;
+                }
                 ShowWindow(h, SW_HIDE);
                 PostQuitMessage(0);
                 0
@@ -135,10 +140,14 @@ impl Drop for Window {
         }
     }
 }
-fn window(demo: bool) -> Result<Window> {
+fn window(demo: bool, isolated: bool) -> Result<Window> {
     unsafe {
         let module = GetModuleHandleW(null());
-        let class = w!("AccountSwitchDesktopWindow").as_ptr();
+        let class = if isolated {
+            w!("AccountSwitchPreviewWindow").as_ptr()
+        } else {
+            w!("AccountSwitchDesktopWindow").as_ptr()
+        };
         let definition = WNDCLASSW {
             lpfnWndProc: Some(procedure),
             hInstance: module,
@@ -386,7 +395,35 @@ fn ui(args: &[String]) -> Result<()> {
     } else {
         Some(Store::local()?)
     };
-    let win = window(demo)?;
+    let _lease = if let Some(db) = store.as_ref().filter(|_| !check && !demo) {
+        crate::platform::private_dir(&db.root)?;
+        let path = db.root.join("desktop.lock");
+        crate::platform::reject_links(&path)?;
+        let handle = std::fs::File::options()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(path)?;
+        if handle.try_lock().is_err() {
+            for _ in 0..32 {
+                unsafe {
+                    let existing = FindWindowW(w!("AccountSwitchDesktopWindow").as_ptr(), null());
+                    if !existing.is_null() {
+                        ShowWindowAsync(existing, SW_RESTORE);
+                        SetForegroundWindow(existing);
+                        return Ok(());
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_millis(40));
+            }
+            anyhow::bail!("Account Switch is already starting. Check the system tray.");
+        }
+        Some(handle)
+    } else {
+        None
+    };
+    let win = window(demo, demo || check)?;
     let h = win.0;
     let (env, control) = create_webview(h, &userdir)?;
     let web = unsafe { control.CoreWebView2()? };
@@ -438,7 +475,14 @@ fn ui(args: &[String]) -> Result<()> {
                             }
                             2 => "lock",
                             3 => "refresh",
-                            4 => "stop",
+                            4 => {
+                                ShowWindow(h, SW_RESTORE);
+                                "stop"
+                            }
+                            5 => {
+                                PostQuitMessage(0);
+                                continue;
+                            }
                             _ => continue,
                         };
                         let _ = engine.sender.try_send(Job::Tray(item));

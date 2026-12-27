@@ -40,7 +40,11 @@ pub(super) fn run(check: bool) -> Result<()> {
     } else {
         Store::local()?
     };
-    let mut host = Host { db, login: None };
+    let mut host = Host {
+        db,
+        login: None,
+        refresh: None,
+    };
     let (mut input, mut out) = (io::stdin().lock(), io::stdout().lock());
     while let Some(buffer) = read_frame(&mut input)? {
         let buffer = zeroize::Zeroizing::new(buffer);

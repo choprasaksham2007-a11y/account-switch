@@ -270,13 +270,29 @@ mod tests {
         let home = crate::codex::tempdir()?;
         let dir = home.path();
         assert!(!dir.join("auth.json").exists());
+        let start = Instant::now();
         let mut server = Server::new(dir)?;
+        let initialized = start.elapsed();
         let reply = server.account()?;
+        let first = start.elapsed();
         ensure!(
             reply.get("account").is_some_and(Value::is_null),
             "The isolated test expected an empty account."
         );
+        for _ in 0..4 {
+            ensure!(
+                server.account()?["account"].is_null(),
+                "Expected a signed-out result."
+            );
+        }
+        let warm = start.elapsed();
         drop(server);
+        println!(
+            "Empty home: initialize={initialized:?}, first={:?}, repeated={:?}, shutdown={:?}",
+            first - initialized,
+            (warm - first) / 4,
+            start.elapsed() - warm
+        );
         assert!(!dir.join("auth.json").exists());
         Ok(())
     }

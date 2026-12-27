@@ -6,7 +6,18 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::Path,
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+
+// Reads are independent. Only one request that could redeem a credit may be
+// in flight. Also check cancellation after waiting, before reserving a credit.
+static RESET_SERIAL: Mutex<()> = Mutex::new(());
 
 fn iso(seconds: i64) -> Option<String> {
     DateTime::<Utc>::from_timestamp(seconds, 0)
@@ -216,7 +227,7 @@ fn redeem(
     Ok((0, false))
 }
 
-pub fn usage(home: &Path, auto_reset: bool, log_dir: &Path) -> Result<Value> {
+pub fn usage(home: &Path, reset: Option<&AtomicBool>, log_dir: &Path) -> Result<Value> {
     let initial = Credential::read(home)?;
     let mut server = Server::new(home)?;
     let account = server.account()?;
@@ -228,7 +239,13 @@ pub fn usage(home: &Path, auto_reset: bool, log_dir: &Path) -> Result<Value> {
         "Codex changed accounts during refresh. Try again."
     );
     let mut result = public_usage(&current, &account, &limits)?;
-    if auto_reset {
+    if let Some(cancel) = reset {
+        let _guard = RESET_SERIAL
+            .lock()
+            .map_err(|_| anyhow!("Reset checks stopped."))?;
+        if cancel.load(Ordering::Acquire) {
+            return Ok(result);
+        }
         // Require an explicit workspace match for an operation that spends a credit.
         if limits["accountId"].as_str() != Some(&current.workspace) {
             result["warning"] =
@@ -242,6 +259,7 @@ pub fn usage(home: &Path, auto_reset: bool, log_dir: &Path) -> Result<Value> {
             Utc::now().timestamp(),
             |id, key| {
                 current.verify(home)?;
+                ensure!(!cancel.load(Ordering::Acquire), "Reset cancelled.");
                 server.consume(id, key)
             },
         );

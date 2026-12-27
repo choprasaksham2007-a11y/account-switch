@@ -97,7 +97,15 @@ async function tick() {
         if (!result?.ok || !due || now < due || result.state?.locked || result.state?.busy) return;
         due = Date.now() + (current.reset ? 60000 : 300000);
         const profiles = result.state.accounts.slice().sort((a,b)=>Number(!!b.active)-Number(!!a.active));
-        for (const profile of profiles) {
+        if(result.state.capabilities?.fastRefresh&&profiles.length){
+            if(result.state.refreshing || epoch!==generation || !current.monitor)return;
+            result=await call({op:'startrefresh',automatic:true});
+            while(epoch===generation&&result?.ok&&result.state.refreshing&&!result.state.locked){
+                await new Promise(resolve=>setTimeout(resolve,350));
+                result=await call({op:'status'});
+            }
+            if(!result?.ok||result.state.locked)return;
+        }else for (const profile of profiles) {
             if (epoch !== generation || !current.monitor || result.state.busy) return;
             result = await call({op:'refresh',id:profile.id,automatic:true});
             if (!result?.ok || result.state.locked) return;

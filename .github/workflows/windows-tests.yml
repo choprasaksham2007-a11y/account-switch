@@ -2,7 +2,7 @@ name: Windows tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'release/0.4.0']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -55,6 +55,9 @@ jobs:
       - name: Desktop UI and translations
         if: matrix.edition == 'Desktop'
         run: python tests/desktop_ui_qa.py
+      - name: Mac dashboard, demo and bridge isolation
+        if: matrix.edition == 'Desktop'
+        run: python tests/mac_dashboard_qa.py
       - name: WebView2 switch and return with isolated profiles
         if: matrix.edition == 'Desktop'
         run: python tests/desktop_flow_qa.py

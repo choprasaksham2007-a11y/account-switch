@@ -278,7 +278,7 @@ function setLocked(data){
     page='home';visibleError='';visibleNotice='';
 }
 async function refreshPrivate(){
-    if(demo||!state||pending||state.busy)return;
+    if(demo||!state||pending||manualRefresh||state.busy)return;
     const generation=sessionGeneration;
     try{
         const answer=await transport({op:'status'});
@@ -323,8 +323,82 @@ async function loadHistory(){
         }
     }
 }
+// A quota check must not hold the whole application inert. Only replace
+// read-only views, and never replace an editor, menu, open dialog or typed text.
+let manualRefresh=0, refreshSerial=0;
+async function refreshUsage(fields){
+    if(manualRefresh||pending||demo||state?.locked)return;
+    const serial=++refreshSerial;
+    manualRefresh=serial;
+    const generation=sessionGeneration;
+    const alive=()=>manualRefresh===serial&&generation===sessionGeneration&&!demo;
+    let last=-1;
+    const update=(n,total)=>{
+        clearTimeout(toastTimer);
+        message.replaceChildren(span('toast',span('spinner'),t('refresh')+' · '+n+'/'+total));
+    };
+    try{
+        if(!accounts().length)return;
+        visibleError='';visibleNotice='';
+        update(0,fields.id?1:accounts().length);
+        let response=await transport({op:'startrefresh',...fields});
+        while(alive()){
+            if(!response?.ok||!response.state){
+                if(state?.security?.pin){setLocked(state);draw();}
+                else toast(response?.error||t('failed'));
+                return;
+            }
+            const incoming=response.state;
+            if(incoming.locked||incoming.security?.locked){setLocked(incoming);draw();return;}
+            const progress=incoming.refreshing;
+            if(!pending&&!dialog.open&&(!progress||last!==progress.done)){
+                const renderNow=['home','usage','calendar','smart','detail'].includes(page)&&
+                    !root.querySelector('[data-edited="true"]')&&!document.activeElement?.matches('input,select,textarea');
+                if(!progress){
+                    recentHistory=null;historyToken++;auxLoading=false;
+                }
+                if(renderNow){
+                    const pane=root.querySelector('.pane'), pos=pane?.scrollTop||0;
+                    state=incoming;draw();
+                    const after=root.querySelector('.pane');
+                    if(after)after.scrollTop=pos;
+                }else if(!progress&&state?.accounts){
+                    // Do not discard a note or a draft picture on completion.
+                    for(const row of state.accounts){
+                        const fresh=incoming.accounts?.find(x=>x.id===row.id);
+                        if(fresh)for(const key of ['usage','updatedAt','error','subscription','subscriptionError'])
+                            row[key]=fresh[key];
+                    }
+                }
+            }
+            if(!progress){
+                channel?.postMessage({event:'changed'});
+                const ms=incoming.refreshStats?.elapsedMs;
+                const seconds=Number.isFinite(ms)?' · '+new Intl.NumberFormat(document.documentElement.lang,
+                    {style:'unit',unit:'second',unitDisplay:'short',maximumFractionDigits:2}).format(ms/1000):'';
+                const count=incoming.refreshStats?.finished;
+                const failed=incoming.accounts?.filter(a=>(!fields.id||fields.id===a.id)&&a.error).length||0;
+                if(!pending)toast(t('refresh')+' · '+(failed?t('failed'):(count??accounts().length)+' ✓')+seconds);
+                return;
+            }
+            if(progress.done!==last) update(progress.done,progress.total);
+            last=progress.done;
+            await new Promise(resolve=>setTimeout(resolve,progress.elapsedMs>4000?350:120));
+            if(!alive())return;
+            response=await transport({op:'status'});
+        }
+    }catch{if(alive())toast(t('failed'));}
+    finally{
+        if(manualRefresh===serial){
+            manualRefresh=0;
+            if(!pending && message.querySelector('.spinner'))message.replaceChildren();
+        }
+    }
+}
 async function send(op,fields={},next=null,quiet=false){
     if(pending)return;
+    if(op==='refresh'&&!demo&&state?.capabilities?.fastRefresh)return refreshUsage(fields);
+    if(manualRefresh && op!=='status'){manualRefresh=0;message.replaceChildren();}
     clearTimeout(timer);
     const lastScroll=document.querySelector('.pane')?.scrollTop||0;
     const changePageSize=op==='settings'&&fields.settings.rows!==prefs().rows;

@@ -2,6 +2,7 @@
 //! never through Store::local(). Every file lives in our temporary directory.
 //! These tests never start a login process, inspect a Desktop or contact a service.
 use super::*;
+mod usage;
 
 #[test]
 fn paired_windows_first_run_protects_copies_and_skips_monitoring() -> Result<()> {
@@ -616,6 +617,14 @@ fn automation_needs_fresh_zero_and_positive_target_and_never_force() -> Result<(
     assert!(store.automatic_allowed(&db, one).is_err());
     db.settings.auto_switch = true;
     store.automatic_allowed(&db, one)?;
+    db.accounts[0].subscription_error = Some("mismatch".into());
+    assert!(store.automatic_allowed(&db, one).is_err());
+    db.accounts[0].subscription_error = None;
+    db.accounts[0].subscription = Some(serde_json::from_value(
+        json!({"plan":"team","active":false,"checkedAt":Utc::now()}),
+    )?);
+    assert!(store.automatic_allowed(&db, one).is_err());
+    db.accounts[0].subscription = None;
     db.accounts[0].usage.as_mut().unwrap()["validUntil"] = json!("2001-02-03T01:00:00Z");
     assert!(store.automatic_allowed(&db, one).is_err());
     db.accounts[0].usage.as_mut().unwrap()["validUntil"] = Value::Null;

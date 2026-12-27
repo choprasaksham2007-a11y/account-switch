@@ -6,7 +6,7 @@ const HOST='com.accountswitch.connector';
 const alarm='account-switch-poll', lockAlarm='account-switch-lock';
 let port=null, idleTimer, lastLow='', chain=Promise.resolve(), watchingLogin=false;
 let pollRunning=false, generation=0;
-const ops=new Set(['status','switch','refresh','subscription','register','login','cancel','remove','pin','note','settings','move','style','asset','history','diagnostics','project','launch','security','wipe','backup','repair']);
+const ops=new Set(['status','switch','refresh','startrefresh','subscription','register','login','cancel','remove','pin','note','settings','move','style','asset','history','diagnostics','project','launch','security','wipe','backup','repair']);
 function failure(error,disconnected=false){return {ok:false,error,disconnected};}
 function serialize(fn){
     const next=chain.then(fn,fn);
@@ -29,7 +29,7 @@ function native(request){
                 client.onDisconnect.removeListener(disconnect);
                 client.onMessage.removeListener(finish);
                 clearTimeout(timer);
-                watchingLogin=message?.state?.busy==='login'||(watchingLogin&&!message?.state);
+                watchingLogin=message?.state?.busy==='login'||!!message?.state?.refreshing||(watchingLogin&&!message?.state);
                 closeIdle();
                 resolve(message);
             };
@@ -172,7 +172,8 @@ async function handle(m){
     if(!r.state?.settings||!Array.isArray(r.state.accounts))return failure('Incompatible connector version.');
     if(m.op==='settings'||m.op==='style')companionPaused=false;
     // Badge or notification failures must never incorrectly report that a switch failed.
-    await present(r.state,m.op==='refresh').catch(()=>{});
+    // No alarm/storage roundtrips on each progress tick.
+    if(!r.state.refreshing || r.state.locked)await present(r.state,m.op==='refresh'||!!r.state.refreshStats).catch(()=>{});
     return r;
 }
 chrome.runtime.onMessage.addListener((m,sender,respond)=>{
@@ -201,7 +202,15 @@ async function scheduledChecks(){
         if(check.disconnected){await chrome.alarms.clear(alarm);return;}
         if(!check?.ok||check.state?.locked)return;
         const rows=(check.state?.accounts||[]).slice().sort((a,b)=>Number(!!b.active)-Number(!!a.active));
-        for(const row of rows){
+        if(check.state.capabilities?.fastRefresh&&rows.length){
+            if(epoch!==generation||check.state.busy||!check.state.settings.monitor||check.state.refreshing)return;
+            check=await serialize(()=>epoch===generation?handle({op:'startrefresh',automatic:true}):{});
+            while(epoch===generation&&check?.ok&&check.state.refreshing&&!check.state.locked){
+                await new Promise(resolve=>setTimeout(resolve,350));
+                check=await serialize(()=>epoch===generation?handle({op:'status'}):{});
+            }
+            if(!check?.ok||check.state?.locked)return;
+        }else for(const row of rows){
             if(epoch!==generation||check.state?.busy||!check.state?.settings.monitor)return;
             const auto=check.state?.version?.startsWith('0.1.')?{}:{automatic:true};
             check=await serialize(()=>epoch===generation?handle({op:'refresh',id:row.id,...auto}):{});

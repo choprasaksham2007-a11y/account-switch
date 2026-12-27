@@ -31,8 +31,10 @@ def local_js(js):
     result = result.replace("export function ", "function ").replace("export const ", "const ")
     if re.search(r"^(?:import|export) ", result, re.M):
         raise ValueError("Unexpected JS import in local Mac frontend")
-    return result.replace("new URLSearchParams(location.search).get('demo')==='1'",
-                          "location.pathname.endsWith('/demo.html')")
+    # Both the transport and the dashboard use this guard. In the demo even
+    # the status call in the hidden self-test must stay inside JavaScript.
+    return re.sub(r"new URLSearchParams\(location\.search\)\.get\('demo'\)\s*===\s*'1'",
+                  "location.pathname.endsWith('/demo.html')", result)
 
 
 def dashboard(web):
@@ -51,7 +53,7 @@ def dashboard(web):
     bridge = (ROOT/"desktop/bridge.js").read_text("utf-8")
     js += "\n;(()=>{\n" + bridge + "\n})();\n" + read("popup.js")
     js = local_js(js)
-    assert "location.pathname.endsWith('/demo.html')" in js
+    assert js.count("location.pathname.endsWith('/demo.html')") == 2
     (web/"dashboard.js").write_text('"use strict";\n(()=>{\n'+js+'\n})();\n',encoding="utf-8")
     policy = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
               "font-src 'self'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; "

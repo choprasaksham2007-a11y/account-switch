@@ -42,12 +42,17 @@ jobs:
           rustup component add clippy
           rustc --version
           python3 --version
-      - name: Test the Mac worker and Chrome connector
+      - name: Lint Mac targets
         working-directory: connector
-        run: |
-          cargo clippy --locked --all-targets --features desktop -- -D warnings
-          cargo test --locked --features desktop
-          cargo test --locked
+        run: cargo clippy --locked --all-targets --features desktop -- -D warnings
+      - name: Test the Mac worker
+        working-directory: connector
+        timeout-minutes: 8
+        run: cargo test --locked --features desktop -- --nocapture
+      - name: Test the Mac Chrome connector
+        working-directory: connector
+        timeout-minutes: 8
+        run: cargo test --locked -- --nocapture
       - name: Build and launch both universal bundles
         run: python3 -B tools/macos.py
       - name: Check extracted files with macOS Gatekeeper signature tools
