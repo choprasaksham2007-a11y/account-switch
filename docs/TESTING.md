@@ -1,6 +1,43 @@
-# Verification for the Account Switch 0.2.1 private preview
+# Verification for Account Switch 0.3.0
 
-## Checked on Windows x64
+## Windows x64 GitHub editions
+
+| Area | Checks performed |
+| --- | --- |
+| Rust | Connector configuration passed 69 tests. Desktop configuration passed 70 tests. These overlap. Each suite left five environment-specific checks disabled. Formatting and Clippy with warnings denied passed for both configurations. |
+| Standalone | The packaged executable started the embedded WebView2 dashboard against a temporary empty store and opened the isolated demo. A separate harness registered two fictional profiles and exercised the real Rust worker, per-profile opacity, encrypted copies, the confirmation dialog, switching and switching back. |
+| Chrome | An isolated Chromium profile loaded the unpacked extension, registered a temporary native host, used five synthetic accounts and checked saved wallpapers, different opacities, reset data, a single unchecked force option, switch-back and cleanup. An offline verification left the committed identity active. |
+| Interface | Toolbar, side panel, dashboard, first run, personalization, permissions, history, privacy, lock, dark mode and five language catalogs. A fixed-clock test covers reset times, midnight, countdowns and missing data. |
+| Packaging | Extracted both ZIPs, compared installer bytes and the extension ID, checked the WebView2 loader digest, ran isolated startup checks and generated SHA-256 checksums. |
+
+The full switch tests use temporary folders with fictional credentials, replace provider usage calls with deterministic responses and record close/reopen markers instead of restarting a real Codex session. They do not establish live provider compatibility on every computer. The released app does not contain an account-switch test backdoor. Its self-checks use demo data or read-only access to a new empty store. No live account switch, independent security audit, Microsoft publisher signature or Chrome Web Store approval is claimed for 0.3.0.
+
+### Reproduce locally
+
+Follow [Build and release](RELEASE.md) for dependencies. Use Windows x64, MinGW-w64, Python with Playwright Chromium installed, Node and the WebView2 Runtime. In PowerShell, from the project root, run the following.
+
+```powershell
+python -B tools/github_release.py --out dist/github
+$env:Path = (Resolve-Path connector/target/release).Path + ";" + $env:Path
+cargo test --manifest-path connector/Cargo.toml --locked
+cargo test --manifest-path connector/Cargo.toml --locked --features desktop
+python -B tests/desktop_ui_qa.py
+python -B tests/desktop_flow_qa.py
+python -B tests/flow_qa.py dist/github/Account-Switch-Chrome-Windows-x64.zip
+python -B tests/design_qa.py
+python -B tests/toolbar_qa.py
+python -B tests/popup_qa.py
+python -B tests/ui_next_qa.py
+node tests/insights_qa.js
+node tests/worker_qa.js
+node tests/update_qa.js
+```
+
+If Cargo uses a custom target directory, use its release folder on PATH for the desktop test loader. The Chrome fixture temporarily creates and removes an isolated native host registration under the current Windows user. See [benchmarks](BENCHMARKS.md) for the separate timing procedure.
+
+## Historical results for the 0.2.1 private preview
+
+### Checked on Windows x64 for 0.2.1
 
 | Area | Evidence | Limits |
 | --- | --- | --- |
@@ -16,7 +53,7 @@
 | Non-Windows | Compiled checks for both Intel and ARM Apple targets. | No real Mac was used. See [Mac source build](MACOS.md). |
 | Distribution | Verified package CRCs, extension root, paired installer digest, offline demo and private versus draft permissions. The store kit uses fictional profiles. | A local rehearsal used a synthetic extension ID and a reserved test URL. No signing, live publisher host, public release, Web Store submission or approval. |
 
-## Repeat the local checks
+### Repeat the private build checks
 
 Use a trusted checkout with Rust, Python 3.11 or later, Node 20 or later, Python Playwright and its Chromium build. Run from the project directory.
 
@@ -58,7 +95,7 @@ The optional `--check-layer` run enables read-only recognition of a visible Code
 
 The extracted Windows folder includes the pictures required by `Account-Switch-Setup.exe --check-wallpaper`. This mode tests window recognition and drawing outside the visible desktop. The separate `--preview-wallpaper` mode shows the pictures over Codex for up to one minute. Running setup without arguments initiates interactive installation.
 
-## Before releasing
+### Before a Web Store release
 
 Use a separate Windows test user and an authorized test identity. Verify the publisher signature, first-run download name, setup cancellation, registration, verification prompts and uninstall. Check real login changes only after saving work. Test resizing and minimization, multiple DPI settings, Windows Hello cancellation, appearance restoration, provider alerts and recovery from disconnection. Recheck each supported browser and app version. Never send credential files or use a real user's accounts for a destructive test.
 

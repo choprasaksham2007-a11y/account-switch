@@ -306,7 +306,7 @@ export function personalizePage(ui,account){
         codex&&labeled('matchTheme',match),codex&&para(t('matchHint')));
     const personal=div('style-section style-personal',avatarRow,
         div('name-pair',title('label',name),title('folder',folder)),suggestions,
-        codex&&labeled('slot',number),para(t(codex?'shortcutHint':'codexOnly')));
+        !ui.desktop&&codex&&labeled('slot',number),!ui.desktop&&para(t(codex?'shortcutHint':'codexOnly')));
     if(codex)p.append(native);else p.classList.add('profile-only');
     // The avatar file field precedes wallpaper for keyboard and form compatibility.
     p.append(personal,pictures);
@@ -319,7 +319,7 @@ export function personalizePage(ui,account){
         if(work||!p.isConnected||settings.privacy)return;
         const style={label:name.value.trim(),folder:folder.value.trim(),accent:validAccent(color.value),
             ...(loaded.preset?{preset:loaded.preset}:{}),
-            slot:codex?Number(number.value):0,overlay:codex&&!!draft.overlay,intensity:Number(int.value),matchTheme:codex&&!!draft.matchTheme};
+            slot:ui.desktop?draft.slot:codex?Number(number.value):0,overlay:codex&&!!draft.overlay,intensity:Number(int.value),matchTheme:codex&&!!draft.matchTheme};
         await send('style',{id:account.id,style,...edits},'detail');
     }
     // Wait until the pane is actually in the document, and never replace a user's

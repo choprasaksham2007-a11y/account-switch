@@ -1,5 +1,21 @@
 # Windows discovery and local switch benchmarks
 
+## 0.3.0 GitHub release
+
+Measurements on one Windows x64 laptop with the Microsoft Store edition of Codex. The two editions use the same Rust discovery and switch functions. The released connector was used for the timed process checks. Nine alternating pairs were measured after warm-up. Individual systems will vary.
+
+| Operation | Samples | Min ms | Median ms | Max ms |
+| --- | ---: | ---: | ---: | ---: |
+| Original PowerShell discovery command | 9 | 771.836 | 845.375 | 957.442 |
+| Full Rust `--check` process | 9 | 25.018 | 27.863 | 36.920 |
+| First Rust lookup in a new process | 9 | 4.427 | 4.826 | 7.153 |
+| Median of seven native lookups | 9 | 0.452 | 0.562 | 0.919 |
+| Synthetic local login change | 31 | 9.354 | 10.422 | 12.632 |
+
+On this computer, launching the Rust check was about **30× faster** than launching the [reference discovery command](https://github.com/liuzhao1225/codex-account-switcher/blob/129fc96f546a2d85af5e940a6bef1b68616e365e/windows/CodexAccountSwitcher.Core/DesktopController.cs). The timing includes process startup. This comparison covers the discovery step only. It does not measure the full upstream app, including any cached results.
+
+The optimized local transaction uses fictional files, validates the active identity, swaps the login, and verifies the result after two warm-up iterations. It excludes UI time, the encrypted vault, history writes, the actual restart, provider calls and optional live verification. No end-to-end speedup was measured. The two benchmarks measure different operations and should not be added together.
+
 ## 0.2.0 private release tests
 
 Windows x64 with the Store version of Codex installed. The discovery figures below come from nine alternating pairs. The transaction figure is a separate optimized Rust test with fictional accounts.

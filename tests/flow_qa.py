@@ -29,7 +29,7 @@ def fixture(who):
                   "refresh_token":"dummy-"+who,"account_id":"workspace-"+who},
         "last_refresh":"2026-01-01T10:00:00Z"}).encode()
 
-def build(root,installer_probe):
+def build(root,installer_probe,*,prepare_only=False):
     src=PROJECT/"connector"
     test=root/"harness"
     code=shutil.copytree(src/"src",test/"src")
@@ -147,6 +147,8 @@ fn main() -> Result<()> {
     env.pop("ACCOUNT_SWITCH_EXTENSION_ID",None)
     env["ISOLATED_TEST"]=str(root)
     env["CARGO_TARGET_DIR"]=str(Path(env.get("CARGO_TARGET_DIR",src/"target")).resolve())
+    if prepare_only:
+        return test, prefix, env
     p=subprocess.run(["cargo","build","--bin","isolated-flow","--locked"],cwd=test,env=env,capture_output=True)
     if p.returncode:
         raise RuntimeError(p.stderr.decode(errors="replace")[-2400:])
@@ -231,7 +233,7 @@ def run(root,pw):
             styled=rpc({"op":"style","id":left,"style":style,"wallpaper":image})
             assert "data:image" not in json.dumps(styled)
             assert rpc({"op":"asset","kind":"wallpaper","id":left})["asset"]==image
-            rpc({"op":"security","action":"encrypt","confirmed":True,"enabled":True})
+            assert before["security"]["encrypted"] and not before["settings"]["monitor"]
             assert not list((root/"data/profiles").glob("*/auth.json"))
             assert len(list((root/"data/profiles").glob("*/login.dpapi")))==2
             cfg=root/"sandbox"/"config.toml"

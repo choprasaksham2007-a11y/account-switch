@@ -35,8 +35,9 @@ def source():
     payload={}
     for area,patterns in {
         ".":["LICENSE","README.md",".gitignore"],
+        "desktop":["*.js","*.txt"],
         "connector":["Cargo.toml","Cargo.lock","app.rc","build.rs","icon.ico","src/**/*.rs"],
-        "docs":["*.md","Dashboard.png","Narrow.png","Personalize.png","Usage.png"],"tools":["*.py","*.ps1"],"tests":["*.py","*.js"],
+        "docs":["*.md","windows-*.png","Dashboard.png","Narrow.png","Personalize.png","Usage.png"],"tools":["*.py","*.ps1"],"tests":["*.py","*.js"],
         "extension":["*.js","*.json","*.css","*.html","*.svg","icons/*.png","assets/*.jpg","fonts/dm-sans.woff2","fonts/OFL.txt"],
         "store":["publisher.template.json","*.md","images/*.png","*.py","*.html","*.css","*.svg"]
     }.items():
@@ -111,7 +112,7 @@ if ($s.Status -ne 'Valid' -or !$s.TimeStamperCertificate -or $s.SignerCertificat
     if checked.returncode:
         raise SystemExit("Signed updates require the selected publisher's valid, timestamped Windows installer.")
 
-def binary(args):
+def binary(args, *, desktop=False):
     env=os.environ.copy()
     env["ACCOUNT_SWITCH_EXTENSION_ID"]=args.store_id or DEV_ID
     if not args.binary:
@@ -123,7 +124,10 @@ def binary(args):
                            (Path(env.get("CARGO_HOME",Path.home()/".cargo")).resolve(),"cargo")]:
             flags.append(f"--remap-path-prefix={base}={label}")
         env["CARGO_ENCODED_RUSTFLAGS"]="\x1f".join(flags)
-        subprocess.run(["cargo","build","--locked","--release"],cwd=CONNECTOR,env=env,check=True)
+        cmd=["cargo","build","--locked","--release"]
+        if desktop:
+            cmd.extend(["--features","desktop"])
+        subprocess.run(cmd,cwd=CONNECTOR,env=env,check=True)
     target=Path(env.get("CARGO_TARGET_DIR",CONNECTOR/"target"))
     if not target.is_absolute():
         target=CONNECTOR/target
@@ -131,6 +135,8 @@ def binary(args):
     if args.publisher:
         verify_signature(exe,args.publisher)
     check=json.loads(subprocess.check_output([str(exe),"--check"],timeout=20))
+    if check.get("edition")!=("desktop" if desktop else "connector"):
+        raise SystemExit("The executable is for the wrong edition.")
     if check["version"]!=VERSION or check["extension"]!=env["ACCOUNT_SWITCH_EXTENSION_ID"]:
         raise SystemExit("Mismatched native connector version or extension ID.")
     data=exe.read_bytes()
@@ -189,7 +195,7 @@ included setup and open Preview Codex wallpapers.cmd. Bring Codex to the
 front. Five images appear for eight seconds each and vanish automatically.
 No install, login access or settings change is needed for the preview.
 
-Version 0.2.1 uses the same private Chrome ID and local profile store.
+Version 0.3.0 uses the same private Chrome ID and local profile store.
 For an upgrade, disable the older unpacked extension in Chrome, close its
 tabs, and run the new setup. Update your unpacked folder with the files in
 the extension subfolder and re-enable it. Keep a single copy enabled.

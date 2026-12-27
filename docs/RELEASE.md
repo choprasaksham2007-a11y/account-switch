@@ -2,6 +2,27 @@
 
 All build commands write local files. These tools never submit listings or upload installers. Use a clean output directory for each distribution.
 
+## Build the two public GitHub packages
+
+On a Windows x64 machine with Python 3.11+, Rust stable for `x86_64-pc-windows-gnu`, MinGW-w64, and the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), run the following from the project root. Put Cargo, GCC and the MinGW resource compiler on PATH.
+
+```powershell
+python -B tools/github_release.py --out dist/github
+```
+
+The script builds the connector first and the standalone application with `--features desktop` second. It checks version and edition, pins the x64 WebView2 loader from the [Microsoft SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47), bundles notices, runs isolated tests and generates SHA-256 checksums. The standalone app needs its adjacent loader DLL. Both executables are unsigned. Use the full packaging script for the desktop edition, since bare Cargo builds on GNU do not copy that DLL automatically.
+
+| Output | Contents |
+| --- | --- |
+| `Account-Switch-Desktop-Windows-x64.zip` | Standalone EXE with embedded UI, WebView2 loader, license notices and instructions. |
+| `Account-Switch-Chrome-Windows-x64.zip` | Unpacked extension folder, native setup, instructions and notices. |
+| `Account-Switch-Setup.exe` | Byte-for-byte copy of the bundled connector for the Connect Codex button. |
+| `SHA256SUMS.txt` | SHA-256 digests of both ZIPs and the setup file. |
+
+The download link points to the versioned asset in this repository. Forks can use `--repo https://github.com/OWNER/REPO` to change the host at build time. A separately distributed fork should also use its own Chrome identity, native host, and storage folder. Set up a different store signing flow for the Chrome Web Store. Never submit the GitHub ZIP as a store package.
+
+The desktop switch engine runs inside the same process as the native Win32 shell. The embedded page uses a restricted local origin. Use `Account-Switch-Desktop.exe --demo` for fictional accounts, or `--check-desktop` and `--check-demo` to run the hidden startup checks without changing saved profiles.
+
 ## Rebuild the private Windows package
 
 Use Windows x64, stable Rust with Cargo and Python 3.11 or later. The verified build used Rust 1.101.0 on the `x86_64-pc-windows-gnu` toolchain and MinGW-w64 with `gcc` and `windres` on PATH. That target embeds the existing Windows icon and version resource. For the optional UI suites use Node 20 or newer, Playwright for Python and its Chromium build. Python and Node are development tools. End users can open the extracted Windows setup directly.

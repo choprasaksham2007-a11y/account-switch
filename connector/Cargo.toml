@@ -1,9 +1,13 @@
 [package]
 name = "account-switch"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2024"
 license = "MIT"
 publish = false
+
+[features]
+default = []
+desktop = ["dep:webview2-com", "windows/Win32_System_LibraryLoader", "windows/Win32_Graphics_Gdi", "windows/Win32_UI_HiDpi", "windows/Win32_UI_Input_KeyboardAndMouse"]
 
 [dependencies]
 anyhow = "1"
@@ -23,6 +27,7 @@ argon2 = { version = "0.5", features = ["zeroize"] }
 chacha20poly1305 = "0.10"
 
 [target.'cfg(windows)'.dependencies]
+webview2-com = {version = "0.39.1", optional = true}
 winreg = "0.55"
 windows-future = "0.3"
 windows = { version = "0.62", features = ["Security_Credentials_UI", "Win32_System_WinRT", "Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell","Win32_System_Com","Win32_UI_Shell_Common"] }

@@ -1,73 +1,76 @@
 # Account Switch
 
-**0.2.1 · Windows x64 private preview**
+**Switch Codex accounts on Windows, see when your limits reset and recognize each workspace by its wallpaper.** Choose the standalone Windows app or the Chrome extension. Both editions run the same local Rust engine.
 
-Use a Chrome popup, side panel or dashboard to manage Codex and Antigravity CLI profiles you are authorized to use. The Rust connector handles provider logins and local operations. **Switching a running Codex Desktop restarts it. Save work and finish tasks first.** Changing an account’s picture alone does not restart Codex.
-
-![Account Switch with fictional profiles](docs/Dashboard.png)
-
-## What changed in 0.2.1
-
-The account list shows the five-hour reset in local time with a live countdown. Weekly and 30-day limits include the reset date and time when supplied by the provider. A missing reset stays blank or displays a dash. When a reset is due, refresh usage to check the new allowance.
-
-Open a profile’s picture button to choose its own wallpaper and opacity. On Windows the installed wallpaper stays on the visible part of Codex while you work in another app. A window covering Codex stays in front of its picture. Update both the extension and connector for this change.
-
-## Try the wallpapers first
-
-- Open **Account-Switch-Demo.html** in your browser for a fully offline demo. Select **Personalize** on the mountain card, try a different scene, edit the name, then save. Switch to **Personal** and back to see the saved picture. Reload the file to start over. All demo data is fictional.
-- For a temporary preview on actual Codex, extract the complete **Account-Switch-Windows.zip**. Check that you trust the included unsigned setup. Open **Preview Codex wallpapers.cmd** and bring Codex to the front. The setup runs only its preview mode. Summit, Tide, Dune, Grove and Aurora appear at about 9% opacity for eight seconds each. Switching away hides the layer. It exits after the sequence or at one minute. It uses no login, changes no settings and performs no installation.
-
-## Connect Chrome
-
-1. Extract **Account-Switch-Windows.zip** to a permanent folder. In Chrome 120 or later, open `chrome://extensions`, enable Developer mode and select **Load unpacked**. Choose the extracted **extension** subfolder containing `manifest.json`. If using **Account-Switch-Chrome.zip** separately, select its extracted folder directly. The folder picker can hide files and show only `assets` and `icons`. Stay one level above those folders.
-2. Check the SHA-256 of the included **Account-Switch-Setup.exe** against the trusted release checksum. This private build is unsigned. Open the setup file once and confirm that the Chrome extension ID is `jkdfnpbkfdcmohlndmmjalfaoablnfbn`. Setup registers the native connector for this Windows user. No administrator permission, server or Rust installation is needed.
-3. Pin **Account Switch** and reopen it. Use **Check connection** if needed. Quit any other account manager. For a new store, select **Add account → Codex → Save current login**. For additional accounts, choose **Sign in with browser** and complete any verification requested by the provider. **Move your accounts** walks through this process.
-4. Refresh usage, review the account and workspace, and finish your current tasks. Choose the switch arrow and confirm. The single red **Allow forced exit if needed** option starts unchecked on every attempt. In **Settings**, choose whether to verify usage, launch a closed Codex on Windows or give yourself 10 seconds to cancel in the full dashboard. Chrome saves these three choices locally for confirmed switches. Keep the tab visible for the countdown. Closing or hiding it cancels a pending switch. **Verify live usage after switching** queries the new identity and usage. Leave forced closure unchecked unless you accept the risk of losing unsaved work.
-
-**Upgrading from 0.2.0 or 0.1.x** uses the same local store and private Chrome ID. Keep only one copy enabled. Close Account Switch tabs, disable the old extension, run the new setup after its old host exits, then update the old unpacked folder with the matching extension files and reload it at `chrome://extensions`. Alternatively remove the old extension and load the new extracted folder. Previously registered profiles appear automatically. Older connectors may reject the new format after the first write. Keep a protected recovery copy or be ready to sign in again before upgrading. Never put login files in shared or cloud-synced folders.
-
-## Give each Codex login a distinct appearance
-
-![Editing a wallpaper and Codex colors](docs/Personalize.png)
-
-1. Choose **Personalize** or the picture button next to an account. Its percentage shows the saved opacity when the overlay is enabled. Pick Summit, Tide, Dune, Grove or Aurora, or upload a JPEG, PNG or WebP up to 16 MB. Images are resized on this device. Choose an accent or use **Match image**.
-2. Enable **Show image over Codex** for a click-through Windows layer. Opacity ranges from 1% to 50%. Start around 5–8% and increase only if text stays readable. At 50% the image may make text difficult to read. Use the eye button in Chrome to hide personal details and pause the wallpaper. It sits over the app content and can affect contrast. It follows the verified Codex window while the correct login is active, including in the background. It hides when you minimize Codex, lock Account Switch or turn on privacy mode. Keep Chrome running. The temporary preview still pauses when Codex loses focus.
-3. Enable **Match Codex colors** to apply accent, background and text colors when switching to that profile or launching it from a closed state. Account Switch saves the previous theme entries in a local journal. Switch to a profile with matching off to restore them. Independent theme edits take priority.
-4. Save. Repeat for each login. The image changes when the selected profile becomes active. You can disable the image and keep matching colors, or use only the image.
-
-These are independent features. The image is a separate window. Colors use Codex settings and depend on the installed version. Account Switch leaves Codex application files untouched.
-
-The extension bundles DM Sans locally under the [SIL Open Font License](extension/fonts/OFL.txt). The offline demo embeds the same font.
-
-## Useful controls
-
-| Goal | Where to start |
+| [Windows desktop](https://github.com/choprasaksham2007-a11y/account-switch/releases/download/v0.3.0/Account-Switch-Desktop-Windows-x64.zip) | [Chrome extension + Windows connector](https://github.com/choprasaksham2007-a11y/account-switch/releases/download/v0.3.0/Account-Switch-Chrome-Windows-x64.zip) |
 | --- | --- |
-| Choose the next login | **Smart Switch** ranks profiles with fresh limits by their lowest remaining percentage. **Switch back** returns to the previous profile. |
-| Compare usage | **Usage** shows day, week and month charts, separate averages per period, reset calendar, trend estimates and switch history. Allowances remain separate. |
-| Work from Chrome | Open the side panel or dashboard. Use **Alt+Shift+S** for the popup and **Ctrl+Shift+8** for a recommendation where available. Assign the three favorite slots in Personalize and bind them at `chrome://extensions/shortcuts`. |
-| Tidy the list | Search, assign a folder, add photos and notes, pin or reorder profiles. Try compact or dashboard layout, glass and blur. English, Italian, Simplified Chinese, Spanish and Hindi are available. |
-| See usage outside Chrome | In Settings, enable the Windows tray or floating widget. Drag the widget or right-click for its menu. Optional notifications can warn when remaining quota is low. |
-| Start a project | Select a local startup folder for an account and turn on **Open startup folder**. Opening a folder starts a workspace and cannot recover an interrupted task. |
-| Protect saved logins | In **Settings → Security & backups**, enable Windows encryption, set a PIN, choose the lock interval and optionally enable Windows Hello. Create an encrypted local backup with a separate passphrase. |
-| Fix a connection | Open **Connection check** for a minimal report and registration repair. If disconnected entirely, run the trusted matching setup again. |
+| A dedicated Windows app. Extract it and open `Account-Switch-Desktop.exe`. No Chrome extension or setup required. | Manage profiles from the toolbar, side panel or full dashboard. Includes the one-time Rust connector setup. |
+| [First launch](docs/windows-first-run.png) · [Dark mode](docs/windows-dark.png) · [Compact view](docs/windows-narrow.png) | [Side panel](docs/Narrow.png) · [Wallpaper editor](docs/Personalize.png) · [Usage](docs/Usage.png) |
 
-When enabled, background checks normally run every five minutes while Chrome runs. In a new paired Windows store build, Windows protection for saved logins starts on and background checks start off. The private preview defaults to file permissions and enables monitoring. Upgrades retain your choices. Automatic use of eligible banked resets, one-click switching and automatic switching on exhaustion are **off by default**. Enabling reset use can spend a reset on any saved Codex account during a scheduled or manual refresh. One-click and automatic switching can interrupt tasks without another confirmation. Neither forces an exit. Sleep, stale limits, provider errors and locks can delay or prevent these actions.
+[Release 0.3.0](https://github.com/choprasaksham2007-a11y/account-switch/releases/tag/v0.3.0) · [SHA-256 checksums](https://github.com/choprasaksham2007-a11y/account-switch/releases/download/v0.3.0/SHA256SUMS.txt) · [Privacy](store/PRIVACY.md) · [Build from source](docs/RELEASE.md)
 
-## Private installer test
+**Windows x64. The Account Switch executables are unsigned.** Only run software you trust. You can try the built-in demo with fictional profiles before saving any logins.
 
-The private build has no public installer location. To try **Connect Codex** on a machine without a paired host, run **Start download preview.cmd** in the extracted Windows folder using Python 3. Wait for **Ready** and click **Connect Codex** within three minutes. This loopback server serves one matched installer and closes. Verify the download with `Get-FileHash -Algorithm SHA256 -LiteralPath '.\Account-Switch-Setup.exe'` and compare it with the checksum from the trusted kit. Open the file yourself to approve Windows setup. Ordinary installation from the kit does not need Python.
+![Account Switch for Windows showing fictional profiles, remaining usage and upcoming resets](docs/windows-dashboard.png)
 
-## Recovery and removal
+## What you can do
 
-- The active label is the last registered or switched identity. After an external login change, verify it in Codex, then save the current login again. If post-switch verification fails, the new account can already be active. Reopen Desktop if needed, check the identity, and refresh usage.
-- The connector stores sensitive data under `%LOCALAPPDATA%\Account Switch\data`. Until you turn on Windows protection, saved credentials are readable files with restricted permissions. The PIN locks the manager. It does not secure the whole Windows account or the provider’s active login.
-- An encrypted backup at `%LOCALAPPDATA%\Account Switch\data\backups\Account-Switch.asbackup` is replaced on each successful export. Restore into an empty manager only. Register the active Codex login again afterwards. The backup passphrase cannot be recovered.
-- To remove everything the manager lists, use **Erase local profiles**. This keeps the provider’s active login and the exported backup. Delete the backup separately if you intend to discard it. Restore original Codex colors before uninstalling by switching to a profile with matching disabled.
-- Remove the extension and run `.\Account-Switch-Setup.exe --uninstall` from its original folder. Uninstalling unregisters the connector and keeps saved profiles. Never send login files, PINs or backups to support.
+- **Switch and switch back.** Save up to 64 profiles, see the active workspace, pin favorites, add labels and notes, group accounts in folders and search across them. A single red checkbox lets you allow forced exit for one switch. It starts unchecked.
+- **See your next reset at a glance.** Each account shows the local reset time and a live countdown for the five-hour window. Weekly and 30-day limits, credits, plan details and dates appear when supplied by the provider.
+- **Give each profile its own look.** Pick Summit, Tide, Dune, Grove or Aurora, or choose a local photo. Set an avatar, accent color and wallpaper opacity from 1% to 50% per account. The optional Windows overlay stays over the visible part of Codex while other apps overlap it. Matching Codex colors are a separate option.
+- **Plan your next session.** Compare remaining allowances, review usage history and the reset calendar, inspect the local activity log and see a recommended profile. Smart Switch considers the lowest remaining allowance. A recommendation can be stale until you refresh.
+- **Choose what happens after a switch.** Verify the new identity and usage, open Codex if closed, reopen a selected folder or add a ten-second cancellation window in the dashboard. The tray and floating usage widget are optional.
+- **Control background activity.** New Windows profiles start with monitoring off. One-click switching, automatic switching on exhaustion and spending expiring banked resets are separate opt-ins. Automatic switches use graceful shutdown and can still interrupt work.
+- **Protect saved profiles.** New Windows stores encrypt saved login copies with per-user Windows DPAPI. Choose a PIN, idle lock, Windows Hello where available, privacy mode, password-protected backup or restore into an empty manager. Upgrades preserve existing choices.
+- **Use your language and layout.** English, Hindi, Spanish, Italian and Chinese are included, with light and dark themes. Chrome adds keyboard shortcuts, a quota badge and optional notifications.
 
-## Development and release
+Experimental Antigravity CLI profile management is included. Its login, quota and switching paths have been tested with fictional fixtures only. [See the full feature map and limitations](docs/FEATURES.md).
 
-[Feature map](docs/FEATURES.md) · [Build and release](docs/RELEASE.md) · [Test results](docs/TESTING.md) · [Measurements](docs/BENCHMARKS.md) · [Mac source](docs/MACOS.md) · [Privacy](store/PRIVACY.md) · [Reviewer guide](store/REVIEW.md)
+## Get started
 
-Derived from the MIT-licensed [Codex Account Switcher at revision 129fc96](https://github.com/liuzhao1225/codex-account-switcher/tree/129fc96f546a2d85af5e940a6bef1b68616e365e). See [LICENSE](LICENSE). This is an independent project with no affiliation or endorsement from OpenAI, Google or the upstream author.
+Use accounts you are authorized to manage. Install Codex Desktop and make sure its CLI is available. Quit any other account manager first. The two editions share the same Windows user data, so keep one manager running at a time.
+
+### Option 1 · Standalone Windows app
+
+1. [Download the desktop ZIP](https://github.com/choprasaksham2007-a11y/account-switch/releases/download/v0.3.0/Account-Switch-Desktop-Windows-x64.zip) and extract everything to a folder you control.
+2. Open **Account-Switch-Desktop.exe**. Keep `WebView2Loader.dll` beside it. The app uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) to display its bundled interface.
+3. Choose **Try the demo** or **Add account**. Leave the app running or minimized to keep the overlay, tray, widget and optional background checks active.
+
+### Option 2 · Chrome extension
+
+1. [Download the Chrome ZIP](https://github.com/choprasaksham2007-a11y/account-switch/releases/download/v0.3.0/Account-Switch-Chrome-Windows-x64.zip) and extract it to a permanent folder.
+2. In Chrome 120 or later, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and select the **extension** subfolder containing `manifest.json`. This GitHub build is distributed unpacked. It has no Chrome Web Store listing.
+3. Run **Account-Switch-Setup.exe** from the extracted folder once. Alternatively, **Connect Codex** requests the [same setup file](https://github.com/choprasaksham2007-a11y/account-switch/releases/download/v0.3.0/Account-Switch-Setup.exe) from GitHub. Check the release checksum and confirm the Windows prompt yourself. The expected extension ID is `jkdfnpbkfdcmohlndmmjalfaoablnfbn`.
+4. Pin **Account Switch** in Chrome and reopen it. Choose **Check connection** if prompted. The connector runs under your Windows user. No Rust installation or administrator access is required.
+
+### Your first switch
+
+1. Choose **Add account → Codex → Save current login** for your current account, then **Sign in with browser** for another account. Complete any verification the provider requests.
+2. Refresh usage and check the account and workspace names. Choose the picture button to set each account's wallpaper, opacity and colors.
+3. **Save work and finish running tasks. Switching a running Codex Desktop closes and restarts it.** Use the switch arrow and confirm. Leave forced exit unchecked unless you accept the risk of losing unsaved work.
+4. Check the new identity in Codex. If a restart fails, the new login can already be active. Reopen Codex and verify it before trying again.
+
+## How fast is it?
+
+On one Windows x64 laptop, the original PowerShell discovery command took a median **845 ms**. The Rust check took **28 ms** across nine alternating pairs. The local login-file change took **10.4 ms** in 31 trials with fictional profiles. Closing Codex, reopening it and verifying the login take additional time. We have no end-to-end speed comparison. [Measurements and reproduction steps](docs/BENCHMARKS.md)
+
+## How it works
+
+The standalone app uses a Rust Win32 window, WebView2 and bundled HTML, CSS and JavaScript. The browser edition uses a Manifest V3 extension with a Rust native messaging connector. Neither edition needs a local HTTP server. The same Rust code handles profile storage, identity checks, usage queries, file replacement and the Codex restart.
+
+The picture inside Codex is a separate click-through overlay. Account Switch does not patch the Codex executable. Closing the manager removes the overlay. Optional matching colors can remain in Codex settings. Switch to an account with color matching disabled to restore the previous entries.
+
+## Updates, backups and removal
+
+- **Upgrading from an older build** — Check your protection settings first. Existing stores keep their previous settings. If you use backups, export one before upgrading and keep the passphrase safe. Close the desktop app or disable the old extension before updating. Extract the new app to a new folder, or install the new connector and load the matching extension. Avoid running older builds against upgraded data.
+- **Storage** — Both editions use `%LOCALAPPDATA%\Account Switch\data`. The manager protects saved login copies separately from the provider's active login. Metadata, history and photos remain accessible to your Windows user. A PIN locks the manager. Use a separate Windows account on a shared computer.
+- **Backups** — An export replaces `backups\Account-Switch.asbackup` in the data folder. Restore into an empty manager and register the current login again afterward. Keep backups and diagnostic reports private.
+- **Removal** — To clear the manager first, choose **Settings → Security & backups → Erase local profiles**. Your active provider login and exported backup remain. Close and remove the desktop folder, or remove the Chrome extension and run `.\Account-Switch-Setup.exe --uninstall`. Removing an edition by itself preserves the data folder.
+
+[Privacy and retention](store/PRIVACY.md) · [Verification](docs/TESTING.md) · [Architecture and features](docs/FEATURES.md) · [Build and release](docs/RELEASE.md) · [Report a problem](https://github.com/choprasaksham2007-a11y/account-switch/issues)
+
+Please use fictional data in public issues. Never post login files, personal screenshots, PINs, backups or tokens.
+
+## Credits
+
+Derived from the MIT-licensed [Codex Account Switcher at revision 129fc96](https://github.com/liuzhao1225/codex-account-switcher/tree/129fc96f546a2d85af5e940a6bef1b68616e365e) by liuzhao1225. See [LICENSE](LICENSE). The Windows packages include dependency notices and the DM Sans license. This independent project is unaffiliated with OpenAI, Google and the upstream author.

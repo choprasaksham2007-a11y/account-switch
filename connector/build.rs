@@ -6,7 +6,11 @@ fn main() {
         return;
     }
     let dest = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("account-switch.o");
-    let status = Command::new("windres")
+    let mut compiler = Command::new("windres");
+    if env::var_os("CARGO_FEATURE_DESKTOP").is_some() {
+        compiler.arg("-DACCOUNT_SWITCH_DESKTOP");
+    }
+    let status = compiler
         .args(["-i", "app.rc", "-O", "coff", "-o"])
         .arg(&dest)
         .status()

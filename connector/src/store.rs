@@ -390,9 +390,7 @@ impl Store {
         let path = self.root.join("index.json");
         platform::reject_links(&path)?;
         if !path.try_exists()? {
-            return Ok(Index::fresh(
-                cfg!(windows) && crate::EXTENSION != crate::PRIVATE_ID,
-            ));
+            return Ok(Index::fresh(cfg!(windows)));
         }
         ensure!(
             path.is_file() && path.metadata()?.len() < 2_000_000,

@@ -1,4 +1,4 @@
-//! A companion is scoped to a dedicated Chrome native-messaging connection.
+//! A companion belongs to a Chrome connection or to the standalone Windows app.
 //! The image is drawn only on our own non-activating, input-transparent
 //! window. No handles to another process are used for drawing or mutation.
 use super::*;
@@ -632,7 +632,7 @@ impl Status {
             }
         }
         let detail = if info.is_empty() {
-            "Refresh usage in Chrome".to_owned()
+            "Refresh usage in Account Switch".to_owned()
         } else {
             info.join("    ·    ")
         };
@@ -803,6 +803,10 @@ impl Status {
     }
 }
 fn emit(event: &str) -> Result<()> {
+    #[cfg(feature = "desktop")]
+    if crate::desktop::event(event) {
+        return Ok(());
+    }
     crate::write_frame(
         &mut std::io::stdout().lock(),
         &serde_json::json!({"event":event}),
@@ -914,6 +918,20 @@ pub(crate) fn preview(offscreen: bool) -> Result<()> {
 }
 
 fn run(db: Store, ready: mpsc::SyncSender<Result<()>>) -> Result<()> {
+    // An extension and the desktop app may read the same profile store.
+    // Only one of them should paint the wallpaper and own the tray at a time.
+    platform::private_dir(&db.root)?;
+    let path = db.root.join("companion.lock");
+    platform::reject_links(&path)?;
+    let lease = std::fs::File::options()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(&path)?;
+    lease
+        .try_lock()
+        .context("The other edition is already displaying the companion.")?;
     // The thread creates, pumps and destroys all three of its own windows.
     unsafe {
         SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);

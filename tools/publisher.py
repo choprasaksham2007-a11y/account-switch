@@ -73,18 +73,24 @@ def page(info=None):
             finish()
         elif line.startswith('# '):
             blocks.append('<h1>'+inline(line[2:])+'</h1>')
-        elif line.startswith('This draft'):
+        elif line.startswith('This notice covers'):
             if not info:
                 blocks.append('<aside>Private preview · Publisher contact and download host still required.</aside>')
             else:
                 blocks.append('<p>'+esc(info['publisher'])+' · Chrome extension and Windows connector '+VERSION+'</p>')
                 blocks.append('<p>Downloads are served by '+anchor(info['host_privacy_url'],info['hosting_provider'])+
                               ' at '+esc(urlsplit(info['setup_url']).hostname)+'. '+esc(info['host_data_handling'])+'</p>')
-        elif line.startswith('For this private preview'):
+        elif line.startswith('For this GitHub release'):
             if not info:blocks.append('<p>'+inline(line)+'</p>')
             else:blocks.append('<p>'+anchor(info['support_url'],'Support')+' · '+
                 anchor('mailto:'+info['support_email'],info['support_email'])+
                 '</p><p>Keep login files, passwords, tokens, backup passphrases, PINs and private screenshots out of support requests.</p>')
+        elif line.startswith('- The GitHub edition of Connect Codex'):
+            finish()
+            if info:
+                blocks.append('<p>Downloads use the fixed publisher URL. Optional verified downloads require permission. Windows setup is always manual.</p>')
+            else:
+                blocks.append('<p>Private local downloads use a temporary loopback helper.</p>')
         elif line.startswith('## '):
             finish()
             blocks.append('<h2>'+inline(line[3:])+'</h2>')

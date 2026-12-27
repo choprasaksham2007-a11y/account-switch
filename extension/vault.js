@@ -148,17 +148,21 @@ export function vaultViews(ui){
     function diagnostics(){
         const record=state.diagnostics;
         const panel=div('pane inset connection-pane');
-        panel.append(div('feature-title',span('icon-box',icon('pulse')),div('grow',el('h2','',t('connector')),para(t('repairHint')))));
+        const check=ui.desktop?'desktopCheck':'diagnostics';
+        panel.append(div('feature-title',span('icon-box',icon('pulse')),div('grow',
+            el('h2','',t(ui.desktop?'desktopApp':'connector')),para(t(ui.desktop?'reportHint':'repairHint')))));
         if(preview||!record)panel.append(para(t(preview?'fake':'failed'),'notice-text'));
         else{
             const safe={};
-            for(const k of ['version','cli','desktop','registered','origin','data','protected','backup','companion','hosted']){
+            const fields=ui.desktop?['version','cli','desktop','data','protected','backup']:
+                ['version','cli','desktop','registered','origin','data','protected','backup','companion','hosted'];
+            for(const k of fields){
                 if(k==='version'){
                     const v=String(record.version||state.version);
                     safe[k]=/^\d+\.\d+\.\d+$/.test(v)?v:'—';
                 }else if(typeof record[k]==='boolean')safe[k]=record[k];
                 else continue;
-                panel.append(row(t('d'+k),k==='version'?safe[k]:t(safe[k]?'yes':'no')));
+                panel.append(row(t(ui.desktop&&k==='version'?'desktopVersion':'d'+k),k==='version'?safe[k]:t(safe[k]?'yes':'no')));
             }
             const report=()=>{
                 const file=new Blob([JSON.stringify(safe,null,2)],{type:'application/json'});
@@ -166,11 +170,22 @@ export function vaultViews(ui){
                 a.download='account-switch-check.json';a.click();
                 setTimeout(()=>URL.revokeObjectURL(a.href),5000);
             };
-            panel.append(button(t('report'),report,'download','link menu'),para(t('reportHint')));
+            if(ui.desktop){
+                const summary=el('textarea','check-results');
+                summary.readOnly=true;
+                summary.setAttribute('aria-label',t(check));
+                summary.value=JSON.stringify(safe,null,2);
+                summary.hidden=true;
+                panel.append(button(t('selectReport'),()=>{
+                    summary.hidden=false;
+                    summary.focus();
+                    summary.select();
+                },'log','link menu'),summary);
+            }else panel.append(button(t('report'),report,'download','link menu'),para(t('reportHint')));
         }
-        if(!preview)panel.append(button(t('diagnostics'),()=>send('diagnostics',{},'diagnostics'),'refresh','secondary full'));
-        if(windows&&!preview)panel.append(button(t('repair'),()=>proceed('repair','repairHint',()=>send('repair',{confirmed:true},'settings')),'controls','secondary full'));
-        return frame('diagnostics',panel);
+        if(!preview)panel.append(button(t(check),()=>send('diagnostics',{},'diagnostics'),'refresh','secondary full'));
+        if(!ui.desktop&&windows&&!preview)panel.append(button(t('repair'),()=>proceed('repair','repairHint',()=>send('repair',{confirmed:true},'settings')),'controls','secondary full'));
+        return frame(check,panel);
     }
     return {security:securityPage,locked:lockScreen,diagnostics};
 }

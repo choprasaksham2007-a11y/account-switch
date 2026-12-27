@@ -1,0 +1,178 @@
+"""Build, verify and checksum the two Windows x64 editions locally. No upload."""
+from argparse import ArgumentParser, Namespace
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+from package import ROOT, CONNECTOR, MANIFEST, EXE, DEV_ID, VERSION, archive, binary, extension, sha, source
+
+REPOSITORY = "https://github.com/choprasaksham2007-a11y/account-switch"
+DESKTOP = "Account-Switch-Desktop.exe"
+DLL = "WebView2Loader.dll"
+# Microsoft.Web.WebView2 1.0.3800.47, build/native/x64/WebView2Loader.dll.
+LOADER_SHA = "86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5"
+DESKTOP_ZIP = "Account-Switch-Desktop-Windows-x64.zip"
+CHROME_ZIP = "Account-Switch-Chrome-Windows-x64.zip"
+
+def metadata(desktop):
+    cmd = ["cargo", "metadata", "--locked", "--format-version", "1",
+           "--filter-platform", "x86_64-pc-windows-gnu"]
+    if desktop:
+        cmd += ["--features", "desktop"]
+    return json.loads(subprocess.check_output(cmd, cwd=CONNECTOR))["packages"]
+
+def third_party(crates):
+    text = [
+        "Rust dependency licenses and notices for Account Switch " + VERSION,
+        "Source for each unmodified dependency is available at the address below.",
+        "The Rust toolchain is available from https://www.rust-lang.org/.",
+    ]
+    for item in sorted(crates, key=lambda x:(x["name"], x["version"])):
+        name, version = item["name"], item["version"]
+        if name == "account-switch":
+            continue
+        base = Path(item["manifest_path"]).parent
+        files = sorted(f for f in base.iterdir() if f.is_file() and
+                       f.name.lower().startswith(("license", "notice", "licence", "copyright", "unlicense", "copying")))
+        if name in {"webview2-com", "webview2-com-macros", "webview2-com-sys"}:
+            files.append(ROOT/"desktop"/"webview2-rs-LICENSE.txt")
+        if not files:
+            raise SystemExit(f"Supply a license notice for {name} {version}")
+        text += ["\n"+"="*68, f"{name} {version}   {item['license']}",
+                 f"https://crates.io/api/v1/crates/{name}/{version}/download"]
+        for file in files:
+            text += [file.name, file.read_text("utf-8").strip()]
+    return ("\n\n".join(text)+"\n").encode("utf-8")
+
+def loader(crates):
+    crate = next(c for c in crates if c["name"]=="webview2-com-sys")
+    data = (Path(crate["manifest_path"]).parent/"x64"/DLL).read_bytes()
+    if sha(data)!=LOADER_SHA:
+        raise SystemExit("Unexpected WebView2 loader. Check the SDK version before distributing.")
+    return data
+
+def guide(repo, desktop, setup_hash):
+    boilerplate = f"""
+Account Switch {VERSION} for Windows x64 | {repo}
+Independent open-source project. The Account Switch executables are unsigned.
+Use only files you trust. Check SHA256SUMS.txt on the release page before running.
+Use your own accounts and follow each provider's rules. Never share login files,
+PINs or backup passphrases. Read the privacy notes before adding accounts:
+{repo}/blob/v{VERSION}/store/PRIVACY.md
+
+You need Codex Desktop and its CLI to switch Codex profiles. Both editions use
+the same per-user data folder. Run one manager at a time. Add your current
+login first, then add other accounts through the provider's own sign-in flow.
+New Windows stores protect saved login copies with Windows DPAPI. Check
+Settings on upgrades. A switch can close and restart Codex, ending active
+tasks. Save work first. Forced exit is optional and can lose unsaved data.
+"""
+    if desktop:
+        steps = f"""ACCOUNT SWITCH  /  WINDOWS DESKTOP
+
+1. Extract the whole ZIP to a permanent folder. Keep {DLL} beside
+   {DESKTOP}. The Microsoft Edge WebView2 Runtime is required.
+   https://developer.microsoft.com/microsoft-edge/webview2/
+2. Open {DESKTOP}. No Chrome extension, setup or administrator
+   access is required. Choose Try the demo to explore with fictional profiles.
+3. Keep Account Switch open or minimized for the wallpaper overlay, widget,
+   tray and optional usage monitoring. Closing the manager ends those features.
+4. To update, close the app and extract the new version to a fresh folder.
+   Deleting this app folder leaves your saved profiles on the PC.
+"""
+    else:
+        steps = f"""ACCOUNT SWITCH  /  CHROME EXTENSION AND RUST CONNECTOR
+
+1. Extract the whole ZIP to a permanent folder. In Chrome 120 or later, open
+   chrome://extensions, enable Developer mode and choose Load unpacked.
+   Select the extension folder directly containing manifest.json.
+   Expected extension ID: {DEV_ID}
+2. Open the included {EXE} once for the same Windows user,
+   or click Connect Codex to request the same file from this GitHub release.
+   Chrome cannot run the installer for you. Confirm the Windows setup prompt.
+   Setup SHA-256: {setup_hash}
+3. Open Account Switch from Chrome's Extensions menu and check the connection.
+   Keep the extension folder in place. If updating, disable the old unpacked
+   copy, run the new connector setup, then load the matching extension folder.
+4. To remove, remove the extension from Chrome and run the included setup with
+   --uninstall. This keeps the saved accounts. See the README for data removal.
+
+This is the unpacked GitHub distribution. It has no Chrome Web Store listing
+or automatic executable updates. No website access permission is needed.
+"""
+    return (steps + boilerplate).replace("\n","\r\n").encode("utf-8")
+
+def verify(out):
+    with TemporaryDirectory(prefix="as-release-") as tmp:
+        folder = Path(tmp)
+        for name in (DESKTOP_ZIP, CHROME_ZIP):
+            with ZipFile(out/name) as z:
+                assert z.testzip() is None
+                assert len(z.namelist()) == len(set(z.namelist()))
+                assert all((folder/n).resolve().is_relative_to(folder) for n in z.namelist())
+                z.extractall(folder)
+        assert (folder/EXE).read_bytes() == (out/EXE).read_bytes()
+        assert sha((folder/DLL).read_bytes())==LOADER_SHA
+        manifest = json.loads((folder/"extension/manifest.json").read_bytes())
+        assert manifest["version"]==VERSION and manifest["key"]==MANIFEST["key"]
+        assert "host_permissions" not in manifest
+        for file,edition in [(EXE,"connector"),(DESKTOP,"desktop")]:
+            data = json.loads(subprocess.check_output([folder/file,"--check"],timeout=35))
+            assert (data["edition"],data["version"],data["extension"])==(edition,VERSION,DEV_ID)
+        for kind in ("desktop","demo"):
+            data = json.loads(subprocess.check_output([folder/DESKTOP,"--check-"+kind],timeout=50))
+            assert data == {"demo":kind=="demo","desktop":True,"passed":True,"version":VERSION}
+    print("Verified both editions and the isolated WebView2 dashboard and demo.")
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--out",type=Path,default=ROOT/"dist"/("github-"+VERSION))
+    parser.add_argument("--repo",default=REPOSITORY,help="HTTPS GitHub repository that will host the setup")
+    args = parser.parse_args()
+    if os.name != "nt" or not re.fullmatch(r"https://github\.com/[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+",args.repo):
+        raise SystemExit("Use a Windows x64 build machine and a GitHub repository URL.")
+    if MANIFEST["version"]!=VERSION:
+        raise SystemExit("Manifest version does not match the Rust version.")
+    if "x86_64-pc-windows-gnu" not in subprocess.check_output(["rustc","-vV"],text=True):
+        raise SystemExit("These release packages require the x86_64-pc-windows-gnu toolchain.")
+    out = args.out.resolve()
+    out.mkdir(parents=True,exist_ok=True)
+    src = source()
+    setup_url = f"{args.repo}/releases/download/v{VERSION}/{EXE}"
+    chrome = extension(src, setup_url)
+    params = Namespace(store_id=None, binary=None, publisher=None)
+    setup = binary(params)
+    crates = metadata(True)
+    dll = loader(crates)
+    # GNU builds dynamically link the loader. It must also be present to run --check.
+    search = Path(os.environ.get("CARGO_TARGET_DIR",CONNECTOR/"target"))
+    if not search.is_absolute():
+        search = CONNECTOR/search
+    release = search/"release"
+    release.mkdir(parents=True,exist_ok=True)
+    (release/DLL).write_bytes(dll)
+    desktop = binary(params,desktop=True)
+    (out/EXE).write_bytes(setup)
+    common = {"LICENSE.txt":src["LICENSE"],"DM-Sans-OFL.txt":src["extension/fonts/OFL.txt"]}
+    archive(out/DESKTOP_ZIP, {
+        **common, DESKTOP:desktop, DLL:dll, "START HERE.txt":guide(args.repo,True,None),
+        "THIRD-PARTY-NOTICES.txt":third_party(crates),
+        "WebView2-LICENSE.txt":src["desktop/WebView2-LICENSE.txt"],
+        "WebView2-NOTICE.txt":src["desktop/WebView2-NOTICE.txt"],
+    })
+    archive(out/CHROME_ZIP, {
+        **common, EXE:setup, "START HERE.txt":guide(args.repo,False,sha(setup)),
+        "THIRD-PARTY-NOTICES.txt":third_party(metadata(False)),
+        **{"extension/"+n:b for n,b in chrome.items()},
+    })
+    verify(out)
+    sums = "".join(f"{sha((out/n).read_bytes())}  {n}\n" for n in (DESKTOP_ZIP,CHROME_ZIP,EXE))
+    (out/"SHA256SUMS.txt").write_text(sums,"ascii",newline="\n")
+    print(sums,end="")
+
+if __name__=="__main__":
+    main()

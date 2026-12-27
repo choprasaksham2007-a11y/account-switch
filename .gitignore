@@ -6,6 +6,9 @@ __pycache__/
 *.pem
 *.pfx
 *.exe
+*.dll
+*.msi
+*.pdb
 *.zip
 *.crx
 auth.json

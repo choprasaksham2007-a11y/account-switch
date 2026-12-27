@@ -17,13 +17,34 @@ fn paired_windows_first_run_protects_copies_and_skips_monitoring() -> Result<()>
     Ok(())
 }
 
-fn isolated() -> Result<(tempfile::TempDir, Store)> {
+fn new_store() -> Result<(tempfile::TempDir, Store)> {
     let tmp = codex::tempdir()?;
     let db = Store {
         root: tmp.path().join("test-store"),
         active: tmp.path().join("test-codex"),
     };
     Ok((tmp, db))
+}
+
+// Most lifecycle assertions below exercise retained 0.2.x file-based stores,
+// including conversion to Windows protection. Seed that format explicitly.
+fn isolated() -> Result<(tempfile::TempDir, Store)> {
+    let (tmp, store) = new_store()?;
+    platform::private_dir(&store.root)?;
+    store.save(&Index::fresh(false))?;
+    Ok((tmp, store))
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_new_store_encrypts_first_registration() -> Result<()> {
+    let (_tmp, store) = new_store()?;
+    let id = register(&store, "fictional", 1)?;
+    let db = store.read()?;
+    assert!(db.security.encrypted && !db.settings.monitor);
+    assert!(store.home(id).join("login.dpapi").is_file());
+    assert!(!store.home(id).join("auth.json").exists());
+    Ok(())
 }
 
 fn register(store: &Store, name: &str, minute: u8) -> Result<Uuid> {
@@ -53,7 +74,7 @@ fn bytes(store: &Store) -> Result<Vec<u8>> {
 
 #[test]
 fn read_only_status_does_not_create_state_or_expose_private_fields() -> Result<()> {
-    let (_tmp, store) = isolated()?;
+    let (_tmp, store) = new_store()?;
     let empty = store.run(Request::Status {})?;
     assert_eq!(empty["accounts"], json!([]));
     assert_eq!(empty["settings"]["autoReset"], false);

@@ -14,12 +14,14 @@ const defaults={
 };
 const nextDefaults={layout:'comfortable',privacy:false,blur:0,glass:0,quick:false,autoSwitch:false,
     tray:false,widget:false,restoreProject:false,autoUpdate:false};
-const extension=globalThis.chrome?.runtime;
+// This bridge is injected only by the packaged Windows app.
+const desktop=typeof globalThis.accountSwitchDesktop?.sendMessage==='function';
+const extension=desktop?globalThis.accountSwitchDesktop:globalThis.chrome?.runtime;
 const opts=new URLSearchParams(location.search);
-const modeView=opts.get('view');
-const sideMode=modeView==='side'||location.pathname.endsWith('/side.html');
-let shortcut=opts.get('slot');
-const dashboardTarget=()=>modeView==='dashboard'&&location.hash.match(/^#(personalize|detail)\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i);
+const modeView=desktop?'dashboard':opts.get('view');
+const sideMode=!desktop&&(modeView==='side'||location.pathname.endsWith('/side.html'));
+let shortcut=desktop?null:opts.get('slot');
+const dashboardTarget=()=>!desktop&&modeView==='dashboard'&&location.hash.match(/^#(personalize|detail)\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i);
 let target=dashboardTarget();
 if(shortcut||location.hash){
     opts.delete('slot');
@@ -31,12 +33,13 @@ const featureSet=()=>!!(state&&(demo||/^(?:[1-9]\d*\.\d+|0\.(?:[2-9]|[1-9]\d+))\
 const windowsBuild=()=>!!(featureSet()&&(demo||state?.platform==='windows'));
 const providers={codex:'Codex',antigravity:'Antigravity'};
 let demo=new URLSearchParams(location.search).get('demo')==='1';
+const isolatedDemo=desktop&&demo;
 let state=demo?demoState({...defaults,...nextDefaults}):null;
 let groupFilter='',recentHistory=null,historyToken=0,sessionGeneration=0;
 let auxLoading=false,switchFlash=false;
 const chartSettings={id:'',window:'five',scale:'day'};
 const library=photoLibrary(()=>state,()=>demo,readImage);
-const channel=extension?.id&&'BroadcastChannel' in globalThis?new BroadcastChannel('as-refresh-view'):null;
+const channel=!desktop&&extension?.id&&'BroadcastChannel' in globalThis?new BroadcastChannel('as-refresh-view'):null;
 let page='home', accountId='', originPage='home', query='', scroll=0, listPage=0, setupStarted=false;
 let pending=false, visibleError='', visibleNotice='', timer, toastTimer, dragFrom=null, mode='codex';
 const prefs=()=>({...defaults,...featureSet()&&nextDefaults,...state?.settings});
@@ -120,6 +123,9 @@ function demoBadge(){
     badge.setAttribute('aria-label',badge.title);
     return badge;
 }
+function edition(){
+    return desktop&&el('small','edition','Windows');
+}
 function workspaceNav(){
     const open=destination=>{
         if(page===destination)return;
@@ -142,7 +148,7 @@ function workspaceNav(){
         return node;
     };
     return el('nav','workspace-nav',
-        div('wordmark',img('icons/128.png',36,36),span('nav-label','Account Switch')),
+        div('wordmark',img('icons/128.png',36,36),span('nav-label','Account Switch',edition())),
         div('nav-group',link('home','accounts','group'),link('usage','insights','chart'),
             link('calendar','calendar','calendar'),link('smart','smart','spark')),
         div('nav-group',link('manage','manage','controls'),link('log','log','log')),
@@ -153,9 +159,9 @@ function brandHeader(controls=true){
     const board=upgraded&&wide();
     const privacy=upgraded&&tool(prefs().privacy?'showIdentity':'privacy',()=>change('privacy',!prefs().privacy),prefs().privacy?'hidden':'eye','privacy-toggle');
     return el('header','brand'+(board?' main-title':''),
-        !board&&img('icons/128.png',30,30),el('h1','grow',board?t('accounts'):'Account Switch'),demoBadge(),
-        board&&!demo&&tool('sidePanel',()=>route('openside'),'panel'),
-        upgraded&&!board&&!demo&&tool('openDashboard',()=>route('dashboard'),'expand','open-board'),
+        !board&&img('icons/128.png',30,30),el('h1','grow',board?t('accounts'):'Account Switch',!board&&edition()),demoBadge(),
+        !desktop&&board&&!demo&&tool('sidePanel',()=>route('openside'),'panel'),
+        !desktop&&upgraded&&!board&&!demo&&tool('openDashboard',()=>route('dashboard'),'expand','open-board'),
         privacy,controls&&tool('refresh',()=>send('refresh'),'refresh'),
         controls&&!board&&tool('settings',()=>go('settings'),'settings',state?.updateAvailable?'new':''),
         controls&&state?.security?.pin&&tool('lock',lockNow,'lock'),
@@ -208,20 +214,24 @@ function enterDemo(){
     clearTimeout(timer);
     demo=true;sampleSwitchPrefs={};
     clearPrivate();
-    state=demoState({...defaults,...nextDefaults});
+    const {theme,language}=prefs();
+    state=demoState({...defaults,...nextDefaults,...desktop&&{theme,language}});
     query='';scroll=0;listPage=0;
     go('home');
 }
 function exitDemo(){
+    // A dedicated --demo process must never open the user's account store.
+    if(isolatedDemo){extension.closeDemo();return;}
     leaveDialog();clearPrivate();
-    if(location.search){
+    if(!desktop&&location.search){
         location.replace(location.pathname);
         return;
     }
     if(!extension){enterDemo();return;}
     demo=false;state=null;
     query='';scroll=0;listPage=0;setupStarted=false;
-    go('home');
+    if(desktop){page='home';root.replaceChildren();}
+    else go('home');
     send('status');
 }
 function poll(){
@@ -333,7 +343,7 @@ async function send(op,fields={},next=null,quiet=false){
         }else{
             visibleError='';
             if(op==='wipe'&&!demo){
-                try{localStorage.removeItem(switchPrefsKey);}catch{visibleNotice=t('switchPreferenceError');}
+                try{localStorage.removeItem(switchPrefsKey);}catch{visibleNotice=t(desktop?'savePreferenceError':'switchPreferenceError');}
             }
             if(response.downloaded){
                 setupStarted=true;
@@ -421,7 +431,7 @@ function switchPreference(key){
         const value={...readSwitchPrefs(),[key]:input.checked};
         if(demo)sampleSwitchPrefs=value;
         else try{localStorage.setItem(switchPrefsKey,JSON.stringify(value));}
-        catch{input.checked=readSwitchPrefs()[key];toast(t('switchPreferenceError'));}
+        catch{input.checked=readSwitchPrefs()[key];toast(t(desktop?'savePreferenceError':'switchPreferenceError'));}
     };
     return el('label','preference',span('grow',t(input.name)),input);
 }
@@ -504,7 +514,20 @@ function removeProfile(a){
         confirm:()=>send('remove',{id:a.id,confirmed:true},'manage')});
 }
 
+function desktopStart(unavailable=false){
+    const mark=div('start-brand',img('icons/128.png',44,44),span('','Account Switch',edition()));
+    const picture=div('start-picture',img('assets/grove.jpg',420,482),mark);
+    const primary=unavailable?button(t('retryStatus'),()=>send('status'),'refresh','primary full'):
+        button(t('add'),()=>go('add'),'plus','primary full');
+    const body=div('start-body',el('h1','',t(unavailable?'desktopError':'welcome')),
+        para(t(unavailable?'desktopRetry':'desktopIntro'),'intro'),primary,
+        button(t('tryDemo'),enterDemo,'play','secondary full'),
+        !unavailable&&div('start-links',button(t('settings'),()=>go('settings'),'settings','link'),
+            button(t('guide'),()=>go('guide'),'group','link')));
+    return [div('pane desktop-start',div('start-card',picture,body))];
+}
 function welcome(){
+    if(desktop)return desktopStart(true);
     const action=()=>send('connect');
     const retry=()=>send('status');
     const local=installer.startsWith('http:');
@@ -684,6 +707,7 @@ function rowsFor(container,pager){
     next.disabled=listPage>=totalPages-1;
 }
 function dashboard(){
+    if(desktop&&!demo&&!accounts().length)return desktopStart();
     if(!accounts().length)return [brandHeader(),div('pane empty',icon('group'),el('h2','',t('welcome')),
         para(t('welcomeHint'),'intro'),button(t('add'),()=>go('add'),'plus','primary'),
         featureSet()&&button(t('guide'),()=>go('guide'),'group','link'))];
@@ -828,7 +852,7 @@ function detailPage(){
 function addPage(){
     const group=div('segmented');
     const settings=prefs();
-    const consent=[t('consent'),settings.monitor&&t('monitorConsent'),
+    const consent=[t('consent'),settings.monitor&&t(desktop?'desktopMonitorConsent':'monitorConsent'),
         settings.autoReset&&mode==='codex'&&t('spendIntro')].filter(Boolean).join('\n\n');
     for(const [provider,name] of Object.entries(providers)){
         const control=button(name,()=>{mode=provider;draw();},'','grow');
@@ -856,6 +880,7 @@ function loginPage(){
         para(t('pendingHint'),'intro'),button(t('cancel'),()=>send('cancel',{},'home'),'close','secondary'))];
 }
 
+const riskNotice=key=>key==='quick'?(desktop?'desktopQuickWarn':'quickWarn'):(desktop?'desktopAutoWarn':'autoWarn');
 async function change(key,value){
     const settings={...prefs(),[key]:value};
     const position=document.querySelector('.settings')?.scrollTop||0;
@@ -872,7 +897,7 @@ async function change(key,value){
     if(key==='monitor'&&!value){settings.autoReset=false;if(featureSet())settings.autoSwitch=false;}
     if((key==='quick'||key==='autoSwitch')&&value){
         draw();restore();
-        confirmAction({heading:t(key),body:t(key==='quick'?'quickWarn':'autoWarn'),accept:t('turnOn'),confirm:apply});
+        confirmAction({heading:t(key),body:t(riskNotice(key)),accept:t('turnOn'),confirm:apply});
         return;
     }
     if(key==='autoReset'&&value){
@@ -881,14 +906,14 @@ async function change(key,value){
         confirmAction({heading:t('spend'),body:t('spendHint'),accept:t('enable'),confirm:apply});
         return;
     }
-    if(!demo&&key==='autoUpdate'&&value){
+    if(!desktop&&!demo&&key==='autoUpdate'&&value){
         setPending('permission');
         let allowed=false;
         try{allowed=state.hosted&&await globalThis.chrome?.permissions?.request({permissions:['downloads']});}catch{}
         setPending('');
         if(!allowed){visibleError=t('downloadPermission');draw();restore();return;}
     }
-    if(!demo&&((key==='low'&&value>0&&!prefs().low)||(key==='monitor'&&value&&settings.low>0))){
+    if(!desktop&&!demo&&((key==='low'&&value>0&&!prefs().low)||(key==='monitor'&&value&&settings.low>0))){
         setPending('permission');
         let allowed=false;
         try{allowed=await globalThis.chrome?.permissions?.request({permissions:['notifications']});}catch{}
@@ -940,18 +965,18 @@ function settingsPage(){
         featureSet()&&pref('layout',{comfortable:t('comfortable'),compact:t('compact'),dashboard:t('dashboard')}),
         featureSet()&&pref('privacy'),featureSet()&&para(t('privacyHint')),
         featureSet()&&slider('glass',60,'%'),featureSet()&&slider('blur',24,'px'),
-        pref('rows',{3:3,5:5,8:8}),pref('showFive'),pref('badge'),
-        pref('window',{five:t('five'),weekly:t('weekly')}),para(t('fallback')),
+        pref('rows',{3:3,5:5,8:8}),pref('showFive'),
+        ...desktop?[]:[pref('badge'),pref('window',{five:t('five'),weekly:t('weekly')}),para(t('fallback'))],
         state.version!=='0.1.0'&&section('switchPreferences'),
         state.version!=='0.1.0'&&switchPreference('verify'),windowsBuild()&&switchPreference('launch'),
-        featureSet()&&switchPreference('delay'),featureSet()&&para(t('switchHint')),
-        featureSet()&&section('shortcuts'),featureSet()&&para(t('shortcutHint')),
-        featureSet()&&el('code','hotkeys','chrome://extensions/shortcuts'),
-        featureSet()&&para(t('shortcutTip')),featureSet()&&pref('quick'),featureSet()&&para(t('quickWarn')),
+        featureSet()&&switchPreference('delay'),featureSet()&&para(t(desktop?'desktopSwitchHint':'switchHint')),
+        ...featureSet()&&!desktop?[section('shortcuts'),para(t('shortcutHint')),
+            el('code','hotkeys','chrome://extensions/shortcuts'),para(t('shortcutTip'))]:[],
+        featureSet()&&pref('quick'),featureSet()&&para(t(riskNotice('quick'))),
         section('automation'),
-        pref('monitor'),para(t('monitorHint')),
-        pref('low',levels,!settings.monitor),
-        featureSet()&&pref('autoSwitch',null,!settings.monitor),featureSet()&&para(t('autoWarn')),
+        pref('monitor'),para(t(desktop?'desktopMonitor':'monitorHint')),
+        !desktop&&pref('low',levels,!settings.monitor),
+        featureSet()&&pref('autoSwitch',null,!settings.monitor),featureSet()&&para(t(riskNotice('autoSwitch'))),
         pref('autoReset',null,!settings.monitor),para(t('spendIntro')),
         button(t('log'),()=>go('log'),'log','link menu'),
         featureSet()&&section('security'),
@@ -960,15 +985,16 @@ function settingsPage(){
         windowsBuild()&&section('desktop'),
         windowsBuild()&&pref('restoreProject',null,demo),windowsBuild()&&para(t('projectHint')),
         windowsBuild()&&pref('tray',null,demo),windowsBuild()&&pref('widget',null,demo),
-        windowsBuild()&&para(t('companionHint')),
+        windowsBuild()&&para(t(desktop?'desktopCompanion':'companionHint')),
         windowsBuild()&&!demo&&div('button-pair',button(t('startCompanion'),()=>send('companion',{action:'start'}),'play','link'),
             button(t('stopCompanion'),()=>send('companion',{action:'stop'}),'stop','link')),
-        featureSet()&&!demo&&!sideMode&&button(t('sidePanel'),()=>route('openside'),'panel','link menu'),
-        featureSet()&&!demo&&button(t('openDashboard'),()=>route('dashboard'),'expand','link menu'),
-        section('connector'),label('version',extension?.getManifest?.().version||state.version||'—'),label('connector',state.version||'—'),
-        featureSet()&&button(t('diagnostics'),()=>demo?go('diagnostics'):send('diagnostics',{},'diagnostics'),'pulse','secondary full'),
-        featureSet()&&pref('autoUpdate',null,!state.hosted||demo),featureSet()&&para(t('downloadNote')),
-        pref('updates'),button(t(update),()=>send('update'),state.updateAvailable?'download':'refresh','link menu'),para(t('updateNote')),
+        ...desktop?[section('desktopApp'),label('desktopVersion',state.version||'—'),para(t('shortcutTip'))]:[
+            featureSet()&&!demo&&!sideMode&&button(t('sidePanel'),()=>route('openside'),'panel','link menu'),
+            featureSet()&&!demo&&button(t('openDashboard'),()=>route('dashboard'),'expand','link menu'),
+            section('connector'),label('version',extension?.getManifest?.().version||state.version||'—'),label('connector',state.version||'—')],
+        featureSet()&&button(t(desktop?'desktopCheck':'diagnostics'),()=>demo?go('diagnostics'):send('diagnostics',{},'diagnostics'),'pulse','secondary full'),
+        ...desktop?[]:[featureSet()&&pref('autoUpdate',null,!state.hosted||demo),featureSet()&&para(t('downloadNote')),
+            pref('updates'),button(t(update),()=>send('update'),state.updateAvailable?'download':'refresh','link menu'),para(t('updateNote'))],
         demo&&button(t('exitDemo'),exitDemo,'exit','secondary full'));
     return [titleRow(t('settings'),()=>go('home')),pane];
 }
@@ -987,7 +1013,7 @@ function guidePage(){
         list,button(t('add'),()=>go('add'),'plus','primary full'))];
 }
 function context(){
-    return {el,div,span,icon,button,tool,para,titleRow,go,send,library,settings:prefs(),windows:windowsBuild(),
+    return {el,div,span,icon,button,tool,para,titleRow,go,send,library,desktop,settings:prefs(),windows:windowsBuild(),
         preview:demo,profiles:accounts(),state,dialog,leaveDialog,confirmAction,toast,route,title,identity,pct,quota,
         detail,date,switchProfile,history:demo?state?.history:recentHistory,chartSettings};
 }
@@ -1002,14 +1028,16 @@ function showBanner(){
     const banner=alertBox(visibleError||visibleNotice,visibleError?'error':'notice');
     banner.setAttribute('role',visibleError?'alert':'status');
     banner.append(tool('close',()=>{visibleError='';visibleNotice='';banner.remove();},'close'));
-    root.querySelector(':scope > header')?.after(banner);
+    const header=root.querySelector(':scope > header');
+    if(header)header.after(banner);
+    else root.prepend(banner);
 }
 function draw(){
     if(pending)return;
     const config=prefs();
     setLanguage(config.language);
     document.documentElement.dataset.theme=config.theme;
-    document.title='Account Switch'+(demo?' · '+t('demo'):'');
+    document.title='Account Switch'+(desktop?' · Windows':'')+(demo?' · '+t('demo'):'');
     if(target&&!demo&&!state?.locked&&!state?.busy&&featureSet()){
         const [,next,id]=target;
         target=null;
@@ -1027,7 +1055,9 @@ function draw(){
     const pages={home:dashboard,manage:managePage,detail:detailPage,add:addPage,login:loginPage,settings:settingsPage,
         log:logPage,welcome,personalize,guide:guidePage,...vaultViews(ui),...trendViews(ui)};
     const [header, ...content]=(pages[current]||dashboard)();
-    const rail=featureSet()&&!state.locked&&!state.busy&&current!=='login'&&(current!=='home'||wide());
+    const start=header.classList.contains('desktop-start');
+    root.classList.toggle('starting',start);
+    const rail=!start&&featureSet()&&!state.locked&&!state.busy&&current!=='login'&&(current!=='home'||wide());
     root.dataset.rail=String(rail);
     if(rail)header.prepend(workspaceNav());
     root.replaceChildren(header);
@@ -1095,7 +1125,9 @@ document.addEventListener('visibilitychange',()=>{
 });
 if(channel)channel.onmessage=()=>{if(!demo)refreshPrivate();};
 extension?.onMessage?.addListener((m,sender)=>{
-    if(demo||!state||m?.event!=='locked'||sender?.id!==extension.id)return;
+    if(demo||!state||sender?.id!==extension.id)return;
+    if(desktop&&m?.event==='refreshed'){refreshPrivate();return;}
+    if(m?.event!=='locked')return;
     visibleError='';setLocked(state);setPending('');draw();refreshPrivate();
 });
 setInterval(()=>{

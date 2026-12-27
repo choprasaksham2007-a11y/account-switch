@@ -1,9 +1,11 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
-//! Windows installer and Chrome native host share one executable. The only
-//! application command channel is framed stdin/stdout; there is no listener.
+//! The Chrome host speaks framed stdio. The desktop build renders bundled files
+//! in WebView2 and dispatches typed requests in process, with no HTTP server.
 mod antigravity;
 mod codex;
 mod companion;
+#[cfg(all(windows, feature = "desktop"))]
+mod desktop;
 mod platform;
 mod store;
 use anyhow::{Result, ensure};
@@ -147,7 +149,11 @@ fn allowed(args: &[String]) -> bool {
                     .is_some_and(|v| v.parse::<u64>().is_ok())))
 }
 fn execute(args: &[String]) -> Result<()> {
-    if allowed(args) {
+    #[cfg(all(windows, feature = "desktop"))]
+    if args.is_empty() || args.len() == 1 && args[0] != "--check" {
+        return desktop::run(args);
+    }
+    if allowed(args) && !cfg!(feature = "desktop") {
         let mut host = Host {
             db: Store::local()?,
             login: None,
@@ -171,7 +177,7 @@ fn execute(args: &[String]) -> Result<()> {
             times.sort_unstable();
             println!(
                 "{}",
-                json!({"version":store::VERSION,"host":HOST,"extension":EXTENSION,"desktop":found,"cli":platform::codex_cli().is_ok(),"discoveryColdUs":cold,"discoveryMedianUs":times[3]})
+                json!({"edition":if cfg!(feature="desktop"){"desktop"}else{"connector"},"version":store::VERSION,"host":HOST,"extension":EXTENSION,"desktop":found,"cli":platform::codex_cli().is_ok(),"discoveryColdUs":cold,"discoveryMedianUs":times[3]})
             );
         }
         Some("--uninstall") if args.len() == 1 => {
@@ -216,7 +222,14 @@ fn main() {
                 .first()
                 .is_some_and(|s| matches!(s.as_str(), "--uninstall" | "--preview-wallpaper"))
         {
-            platform::show_message("Account Switch setup", &public_error(&e));
+            platform::show_message(
+                if cfg!(feature = "desktop") {
+                    "Account Switch Desktop"
+                } else {
+                    "Account Switch setup"
+                },
+                &public_error(&e),
+            );
         }
         std::process::exit(1);
     }
