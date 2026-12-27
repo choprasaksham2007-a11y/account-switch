@@ -318,6 +318,31 @@ fn corrupt_index_cannot_be_overwritten_by_mutating_requests() -> Result<()> {
 }
 
 #[test]
+fn older_reader_opt_in_is_local_only_until_direct_reads_are_accepted() -> Result<()> {
+    let (_tmp, store) = isolated()?;
+    let legacy = Settings {
+        keep_readers: true,
+        ..Default::default()
+    };
+    let v = serde_json::to_value(&legacy)?;
+    assert_eq!(v["keepReaders"], true);
+    assert!(v.get("directUsage").is_none());
+    store.run(Request::Settings {
+        settings: serde_json::from_value(v)?,
+    })?;
+    assert_eq!(store.state()?["settings"]["directUsage"], false);
+    let mut settings = store.read()?.settings;
+    settings.direct_usage = true;
+    store.run(Request::Settings { settings })?;
+    assert!(store.read()?.settings.direct_usage);
+    let mut settings = store.read()?.settings;
+    settings.keep_readers = false;
+    store.run(Request::Settings { settings })?;
+    assert!(!store.read()?.settings.direct_usage);
+    Ok(())
+}
+
+#[test]
 fn invalid_settings_and_notes_are_rejected_without_partial_writes() -> Result<()> {
     let (_tmp, store) = isolated()?;
     let id = register(&store, "sam", 1)?;

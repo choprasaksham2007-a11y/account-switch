@@ -1,5 +1,34 @@
 # Codex and Antigravity Account Switcher performance
 
+## 0.4.3 usage refresh on Windows x64
+
+A pre-release Desktop 0.4.3 build checked five authorized Codex profiles on one Windows laptop. With the faster option enabled, the median first refresh took **1.09 s** and the median repeat took **0.77 s**. All 50 requests returned fresh readings. These are usage checks. The app left Codex open and did not switch accounts.
+
+The reference was the [original Windows 0.2.7 engine](https://github.com/liuzhao1225/codex-account-switcher/releases/tag/v0.2.7). It attempted all five profiles each time and returned 40 of 50 readings. Its [weekly usage parser](https://github.com/liuzhao1225/codex-account-switcher/blob/129fc96f546a2d85af5e940a6bef1b68616e365e/Sources/SwitcherCore/WeeklyUsageNormalizer.swift#L17-L31) requires a 6–8 day window. One profile had only a 30-day limit. There is no complete five-profile time for the reference.
+
+| Attempt | Rust Desktop 0.4.3 · 5 readings | Original 0.2.7 · 4 readings |
+| --- | ---: | ---: |
+| First refresh 1 | 1.08 s | 1.22 s |
+| First refresh 2 | 1.38 s | 1.78 s |
+| First refresh 3 | 1.14 s | 1.14 s |
+| First refresh 4 | 1.09 s | 1.20 s |
+| First refresh 5 | 1.05 s | 1.13 s |
+| **Median** | **1.09 s** | **1.20 s** |
+| Repeat 1 | 0.92 s | 1.22 s |
+| Repeat 2 | 0.60 s | 0.86 s |
+| Repeat 3 | 0.67 s | 1.12 s |
+| Repeat 4 | 0.77 s | 1.00 s |
+| Repeat 5 | 0.96 s | 1.07 s |
+| **Median** | **0.77 s** | **1.07 s** |
+
+### How to read these numbers
+
+- Each first refresh started in a new manager process with no existing usage readers. Desktop ran first in trials 1, 3 and 5. The reference ran first in trials 2 and 4. Repeats followed the first and fifth trials at matching intervals of about 9–10 seconds. After three first checks, one pair was within 3 ms. Two more trials of each kind were added and all are shown.
+- Desktop used its own timer from starting the manual operation through saving the results and recording local history. Each profile's update time advanced every time. The reference used its initialization or refresh command through the updated usage file in an isolated store with matching sign-ins. Both timings exclude opening the interface. The reference timing excludes subsequent subscription checks.
+- Using the recorded millisecond values before rounding, the median elapsed times were 9.1% lower for the first refresh and 28.2% lower for repeats. Starting the reference clock when its first CLI reader appeared would give a first median of 1.15 s. The direct path started no CLI readers. One laptop and five paired trials cannot predict other networks, providers or operating systems.
+- This test used an existing file-backed Windows store. New stores use saved-login protection. Monitoring, billing, switching and automatic resets were off. The final review added upgrade consent, made identity errors take precedence over an incompatible usage format and adjusted wallpaper handling. These timings predate those fixes.
+- To compare on another machine, use only accounts you control. Compare the same installed CLI, plan types, protection settings, sample sizes and intervals. Count fresh successes and errors separately. Time a fresh launch and repeated checks independently. Avoid running two managers against the same login at the same time. Keep login files, screenshots, and account details private.
+
 ## 0.4.1 compared with 0.4.0 and the original Windows engine
 
 We timed a batch of five simulated Codex profiles, then repeated it with the same manager process. The table shows median time until all five results were saved. Every worker made a new request on every refresh.

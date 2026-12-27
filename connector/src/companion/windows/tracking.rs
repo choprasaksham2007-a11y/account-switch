@@ -185,17 +185,7 @@ pub(super) fn passive(own: HWND, frame: Frame) -> bool {
             return false;
         }
         let base = SWP_NOACTIVATE | SWP_NOOWNERZORDER;
-        if GetWindowLongPtrW(own, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0
-            && SetWindowPos(
-                own,
-                HWND_NOTOPMOST,
-                0,
-                0,
-                0,
-                0,
-                base | SWP_NOSIZE | SWP_NOMOVE | SWP_HIDEWINDOW,
-            ) == 0
-        {
+        if GetWindowLongPtrW(own, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0 && !park_picture(own) {
             return false;
         }
         let previous = GetWindow(target, GW_HWNDPREV);

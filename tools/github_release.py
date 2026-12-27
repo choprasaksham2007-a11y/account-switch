@@ -8,10 +8,11 @@ import subprocess
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-from package import ROOT, CONNECTOR, MANIFEST, EXE, DEV_ID, VERSION, archive, binary, extension, sha, source
+from package import ROOT, CONNECTOR, MANIFEST, EXE, DEV_ID, VERSION, archive, binary, demo, extension, sha, source
 
 REPOSITORY = "https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher"
 DESKTOP = "Account-Switch-Desktop.exe"
+DEMO = "Account-Switch-Demo.html"
 DLL = "WebView2Loader.dll"
 # Microsoft.Web.WebView2 1.0.3800.47, build/native/x64/WebView2Loader.dll.
 LOADER_SHA = "86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5"
@@ -220,8 +221,9 @@ def main():
         "THIRD-PARTY-NOTICES.txt":third_party(metadata(False)),
         **{"extension/"+n:b for n,b in chrome.items()},
     })
+    (out/DEMO).write_bytes(demo(src).encode("utf-8"))
     verify(out)
-    sums = "".join(f"{sha((out/n).read_bytes())}  {n}\n" for n in (DESKTOP_ZIP,CHROME_ZIP,EXE))
+    sums = "".join(f"{sha((out/n).read_bytes())}  {n}\n" for n in (DESKTOP_ZIP,CHROME_ZIP,EXE,DEMO))
     (out/"SHA256SUMS.txt").write_text(sums,"ascii",newline="\n")
     print(sums,end="")
 

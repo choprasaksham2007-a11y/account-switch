@@ -1,4 +1,4 @@
-"""Exercise 0.4.1 controls and privacy with isolated, fictional browser fixtures.
+"""Exercise current dashboard controls and privacy with fictional browser fixtures.
 
 Run python -B tests/dashboard_parity_qa.py [--screenshots DIR].
 No browser account, native messaging, actual desktop app or network service is used.
@@ -23,7 +23,7 @@ class FixtureServer(ThreadingHTTPServer):
     request_queue_size=64
 
 FIXTURE = r"""
-const {native,mac,language}=CONFIG;
+const {native,mac,language,version}=CONFIG;
 Object.defineProperty(navigator,'platform',{value:mac?'MacIntel':'Win32'});
 Object.defineProperty(navigator,'userAgentData',{value:{platform:mac?'macOS':'Windows'}});
 window.messages=[];
@@ -52,7 +52,7 @@ async function initialize(){
     window.art=STORED_JPEG;
     window.model=state;
 }
-const api={id:'fixture',getManifest:()=>({version:'0.4.1'}),onMessage:{addListener(fn){window.eventFromHost=fn;}},
+const api={id:'fixture',getManifest:()=>({version}),onMessage:{addListener(fn){window.eventFromHost=fn;}},
     sendMessage:async msg=>{
         messages.push(msg);
         if(location.search.includes('offline'))return {ok:false,error:'Offline',disconnected:true};
@@ -118,7 +118,8 @@ class Fixture:
         self.errors=[]
         self.page.on('pageerror',lambda e:self.errors.append(str(e)))
         self.page.set_default_timeout(5000)
-        config=dict(native=native,mac=mac,language=language)
+        config=dict(native=native,mac=mac,language=language,
+                    version=json.loads((ROOT/'manifest.json').read_text('utf-8'))['version'])
         self.page.add_init_script(FIXTURE.replace("CONFIG",json.dumps(config)).replace("STORED_JPEG",json.dumps(ART)))
         self.origin=origin
         self.page.goto(origin+surface)
@@ -195,13 +196,35 @@ def desktop_checks(browser,origin,path):
     s.click('Cancel')
     assert not page.evaluate("messages.some(m=>m.op==='subscription'||m.op==='settings')")
     s.control('keepReaders').click()
+    expect(s.loc('dialog')).to_contain_text('chatgpt.com')
     expect(s.loc('dialog')).to_contain_text('60 seconds')
     s.click('Cancel')
     assert not page.evaluate("messages.some(m=>m.op==='settings')")
     s.consent('keepReaders')
-    assert page.evaluate('model.settings.keepReaders===true')
+    assert page.evaluate('model.settings.keepReaders===true && model.settings.directUsage===true')
     s.control('keepReaders').click()
-    assert page.evaluate('model.settings.keepReaders===false')
+    assert page.evaluate('model.settings.keepReaders===false && model.settings.directUsage===false')
+    # A 0.4.1 store remembers local reader reuse only. Upgrading must be
+    # explicit and cancel must leave that preference intact.
+    # Status notifications refresh the account list, never a settings draft.
+    s.click('Accounts')
+    page.evaluate("""()=>{
+        model.settings.keepReaders=true;
+        eventFromHost({event:'refreshed'},{id:accountSwitchDesktop.id});
+    }""")
+    s.click('Settings')
+    expect(s.control('keepReaders')).to_be_checked()
+    upgrade=page.get_by_role('button',name='Speed up the first refresh',exact=True)
+    expect(upgrade).to_be_visible()
+    upgrade.click()
+    expect(s.loc('dialog')).to_contain_text('chatgpt.com')
+    s.click('Cancel')
+    assert page.evaluate('model.settings.keepReaders && !model.settings.directUsage')
+    upgrade.click()
+    s.loc('dialog[open] .primary').click()
+    expect(upgrade).to_have_count(0)
+    assert page.evaluate('model.settings.keepReaders && model.settings.directUsage')
+    s.control('keepReaders').click()
     s.consent('liveBilling')
     expect(s.control('keepReaders')).to_be_disabled()
     s.control('highlightPointer').click()

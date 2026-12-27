@@ -209,6 +209,30 @@ pub fn uninstall() -> Result<()> {
     Ok(())
 }
 
+// Some desktop launchers pass the installed Codex CLI as an absolute path.
+// Treat this as the ordinary installation only if both paths independently
+// resolve to the same native binary. A custom CLI must handle its own routing.
+pub(crate) fn standard_usage_cli() -> bool {
+    let Some(value) = env::var_os("CODEX_CLI_PATH").filter(|s| !s.is_empty()) else {
+        return true;
+    };
+    let candidate = Path::new(&value);
+    os::bundled_cli()
+        .ok()
+        .flatten()
+        .is_some_and(|bundled| same_bundled_cli(candidate, &bundled))
+}
+
+fn same_bundled_cli(candidate: &Path, bundled: &Path) -> bool {
+    candidate.is_absolute()
+        && bundled.is_absolute()
+        && native_cli(bundled).is_some_and(|bin| {
+            candidate
+                .canonicalize()
+                .is_ok_and(|resolved| resolved == bin)
+        })
+}
+
 /// Resolve the CLI directly instead of passing a browser string through a shell.
 /// Never use relative PATH entries or launch a .cmd/.ps1 wrapper as Codex.
 pub fn codex_cli() -> Result<PathBuf> {
@@ -378,6 +402,21 @@ mod tests {
         let unnormalized = Path::new("/example/../other.json");
         assert!(reject_links(unnormalized).is_err());
         assert!(reject_links(Path::new("relative")).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn bundled_usage_route_requires_the_same_native_file() -> Result<()> {
+        let here = env::current_exe()?;
+        assert!(same_bundled_cli(&here, &here));
+        assert!(same_bundled_cli(&here.canonicalize()?, &here));
+        let temp = tempfile::tempdir()?;
+        let fake = temp.path().join("codex.exe");
+        fs::write(&fake, b"echo fake")?;
+        assert!(!same_bundled_cli(&fake, &here));
+        assert!(!same_bundled_cli(&fake, &fake));
+        assert!(!same_bundled_cli(Path::new("codex"), &here));
+        assert!(!same_bundled_cli(&temp.path().join("missing"), &here));
         Ok(())
     }
 

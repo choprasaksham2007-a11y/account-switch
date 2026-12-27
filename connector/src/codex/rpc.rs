@@ -124,8 +124,8 @@ fn pump(input: impl Read, send: SyncSender<Value>) {
     }
 }
 
-fn response(input: &Receiver<Value>, id: u64, deadline: Instant) -> Result<Value> {
-    let reply = input
+fn receive(input: &Receiver<Value>, deadline: Instant) -> Result<Value> {
+    input
         .recv_timeout(deadline.saturating_duration_since(Instant::now()))
         .map_err(|err| match err {
             mpsc::RecvTimeoutError::Timeout => {
@@ -134,7 +134,10 @@ fn response(input: &Receiver<Value>, id: u64, deadline: Instant) -> Result<Value
             mpsc::RecvTimeoutError::Disconnected => {
                 anyhow!("Codex ended the request. Check your CLI version and sign-in.")
             }
-        })?;
+        })
+}
+
+fn decode(mut reply: Value, id: u64) -> Result<Value> {
     ensure!(
         reply["id"].as_u64() == Some(id),
         "Unexpected reply from Codex."
@@ -148,9 +151,45 @@ fn response(input: &Receiver<Value>, id: u64, deadline: Instant) -> Result<Value
             _ => bail!("Codex could not complete the request. Try again or sign in again."),
         }
     }
-    let mut reply = reply;
     ensure!(reply["result"].is_object(), "Unrecognized Codex reply.");
     Ok(reply["result"].take())
+}
+
+fn response(input: &Receiver<Value>, id: u64, deadline: Instant) -> Result<Value> {
+    decode(receive(input, deadline)?, id)
+}
+
+// Only two read-only requests can be outstanding. Accept either completion
+// order, require both distinct IDs and share a single timeout across the pair.
+fn poll_replies(
+    input: &Receiver<Value>,
+    account: u64,
+    limits: u64,
+    deadline: Instant,
+) -> Result<(Value, Value)> {
+    let first = receive(input, deadline)?;
+    if first["id"].as_u64() == Some(limits) {
+        let data = decode(first, limits)?;
+        Ok((response(input, account, deadline)?, data))
+    } else {
+        Ok((decode(first, account)?, response(input, limits, deadline)?))
+    }
+}
+
+// Use the first CLI series verified with both concurrent reads and the
+// summary flag. Unrecognized and earlier builds keep the old wire format.
+fn supports_polling(agent: &str) -> bool {
+    agent
+        .strip_prefix("account_switch/0.")
+        .and_then(|v| v.split_once('.'))
+        .is_some_and(|(minor, rest)| {
+            minor.parse::<u32>().is_ok_and(|v| v >= 180)
+                && rest.starts_with(|c: char| c.is_ascii_digit())
+        })
+}
+
+fn summary_params() -> Value {
+    json!({"excludeResetCreditDetails":true})
 }
 
 pub(super) struct Server {
@@ -158,6 +197,7 @@ pub(super) struct Server {
     input: Option<ChildStdin>,
     output: Receiver<Value>,
     next_id: u64,
+    pub(super) summary_reads: bool,
 }
 
 impl Server {
@@ -185,6 +225,7 @@ impl Server {
             input: Some(input),
             output: rx,
             next_id: 1,
+            summary_reads: false,
         };
         let info=server.request("initialize",json!({
             "clientInfo":{"name":"account_switch","title":"Codex and Antigravity Account Switcher","version":env!("CARGO_PKG_VERSION")},
@@ -195,6 +236,7 @@ impl Server {
                 Path::new(actual).canonicalize()? == home.canonicalize()?,
                 "Codex selected an unexpected profile folder."
             );
+            server.summary_reads = info["userAgent"].as_str().is_some_and(supports_polling);
         }
         server.write(json!({"method":"initialized","params":{}}))?;
         Ok(server)
@@ -214,11 +256,27 @@ impl Server {
         Ok(())
     }
 
-    fn request(&mut self, method: &'static str, params: Value) -> Result<Value> {
+    fn send(&mut self, method: &'static str, params: Value) -> Result<u64> {
         let id = self.next_id;
         self.next_id += 1;
         self.write(json!({"id":id,"method":method,"params":params}))?;
+        Ok(id)
+    }
+
+    fn request(&mut self, method: &'static str, params: Value) -> Result<Value> {
+        let id = self.send(method, params)?;
         response(&self.output, id, Instant::now() + RPC_DEADLINE)
+    }
+
+    pub(super) fn poll(&mut self) -> Result<(Value, Value)> {
+        ensure!(
+            self.summary_reads,
+            "Codex requires separate usage requests."
+        );
+        let deadline = Instant::now() + RPC_DEADLINE;
+        let account = self.send("account/read", json!({"refreshToken":false}))?;
+        let limits = self.send("account/rateLimits/read", summary_params())?;
+        poll_replies(&self.output, account, limits, deadline)
     }
 
     pub(super) fn running(&mut self) -> bool {
@@ -233,8 +291,13 @@ impl Server {
         self.request("account/read", json!({"refreshToken":true}))
     }
 
-    pub(super) fn limits(&mut self) -> Result<Value> {
-        self.request("account/rateLimits/read", json!({}))
+    pub(super) fn limits(&mut self, details: bool) -> Result<Value> {
+        let params = if !details && self.summary_reads {
+            summary_params()
+        } else {
+            json!({})
+        };
+        self.request("account/rateLimits/read", params)
     }
 
     pub(super) fn consume(&mut self, credit: &str, key: &str) -> Result<String> {
@@ -284,6 +347,78 @@ impl Drop for Server {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn summary_read_support_is_conservative() {
+        for agent in [
+            "account_switch/0.180.0-alpha.5.1 (Windows 10.0.0; x86_64)",
+            "account_switch/0.181.1",
+        ] {
+            assert!(supports_polling(agent));
+        }
+        for agent in [
+            "",
+            "other/0.180.0",
+            "account_switch/0.179.9",
+            "account_switch/0.180.",
+            "account_switch/0.invalid.0",
+            "account_switch/0.180.beta",
+            "account_switch/1.0.0",
+        ] {
+            assert!(!supports_polling(agent));
+        }
+    }
+
+    #[test]
+    fn paired_reads_accept_both_orders_and_ignore_notifications() {
+        for (a, b) in [(4, 5), (5, 4)] {
+            let (tx, rx) = mpsc::sync_channel(2);
+            let bytes = format!(
+                "{{\"id\":{a},\"result\":{{\"from\":{a}}}}}\n{{\"method\":\"status\"}}\n{{\"id\":{b},\"result\":{{\"from\":{b}}}}}\n"
+            );
+            pump(bytes.as_bytes(), tx);
+            let (account, limits) = poll_replies(&rx, 4, 5, Instant::now() + RPC_DEADLINE).unwrap();
+            assert_eq!(account["from"], 4);
+            assert_eq!(limits["from"], 5);
+        }
+    }
+
+    #[test]
+    fn paired_reads_reject_duplicate_foreign_and_incomplete_replies() {
+        for ids in [
+            vec![4, 4],
+            vec![5, 5],
+            vec![7, 4],
+            vec![5, 6],
+            vec![4],
+            vec![5],
+        ] {
+            let (tx, rx) = mpsc::sync_channel(2);
+            for id in ids {
+                tx.send(json!({"id":id, "result":{}})).unwrap();
+            }
+            assert!(poll_replies(&rx, 4, 5, Instant::now()).is_err());
+        }
+    }
+
+    #[test]
+    fn neither_response_can_expose_error_payloads_or_partial_results() {
+        for id in [4, 5] {
+            for first in [true, false] {
+                let (tx, rx) = mpsc::sync_channel(2);
+                let error = json!({"id":id,"error":{"code":401,"message":"PRIVATE"}});
+                let good = json!({"id":9-id, "result":{"private":"PRIVATE"}});
+                for frame in if first { [error, good] } else { [good, error] } {
+                    tx.send(frame).unwrap();
+                }
+                let msg = poll_replies(&rx, 4, 5, Instant::now() + RPC_DEADLINE)
+                    .unwrap_err()
+                    .to_string();
+                assert!(msg.contains("sign-in"));
+                assert!(!msg.contains("PRIVATE"));
+            }
+        }
+    }
+
     #[test]
     #[ignore = "requires a local Codex installation and an empty temporary home"]
     fn installed_cli_empty_home() -> Result<()> {

@@ -3,34 +3,41 @@
 [![Windows tests](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/windows-tests.yml/badge.svg?branch=main)](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/windows-tests.yml)
 [![Mac tests](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/mac-tests.yml/badge.svg?branch=main)](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/mac-tests.yml)
 
-**See your Codex and Antigravity CLI accounts in one place.** Compare remaining usage and reset times, then switch profiles from the desktop app or Chrome. Both editions use the same local Rust engine.
+See how much Codex time you have left, when it resets and which account is active. Switch between your own Codex and Antigravity CLI profiles from the desktop app or the Chrome side panel.
 
-**Save your work first.** Switching a running Codex Desktop closes and reopens it. Active tasks can stop. Refreshing usage leaves Codex open.
+**[Try the offline demo](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Account-Switch-Demo.html)** · [Windows desktop](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Codex-and-Antigravity-Account-Switcher-Desktop-Windows-x64.zip) · [Chrome and macOS downloads](#downloads) · [How your data is handled](store/PRIVACY.md)
 
-![Account Switcher displaying fictional profiles, local reset times and usage limits](docs/windows-dashboard.png)
+Open the downloaded HTML file in a browser. Try switching from **Design studio** to **Personal**, then choose **Switch back**. The demo uses fictional profiles and works offline without a login, extension or installer.
+
+![Account dashboard with five-hour and weekly allowances, local reset countdowns and a personalized active profile](docs/windows-dashboard.png)
+
+**Refreshing usage keeps Codex open. Switching a running Codex Desktop closes and reopens it.** Finish any active tasks and save your work first.
 
 ## Downloads
 
 | Platform | Desktop | Chrome | Checksums |
 | --- | --- | --- | --- |
-| Windows x64 | [Standalone app](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.1/Codex-and-Antigravity-Account-Switcher-Desktop-Windows-x64.zip) | [Extension and Rust connector](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.1/Codex-and-Antigravity-Account-Switcher-Chrome-Windows-x64.zip) | [SHA-256](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.1/SHA256SUMS.txt) |
-| macOS 14+, Apple silicon and Intel | [Desktop preview](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.1/Codex-and-Antigravity-Account-Switcher-Desktop-macOS-universal.zip) | [Chrome preview](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.1/Codex-and-Antigravity-Account-Switcher-Chrome-macOS-universal.zip) | [SHA-256](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.1/SHA256SUMS-macOS.txt) |
+| Windows x64 | [Standalone app](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Codex-and-Antigravity-Account-Switcher-Desktop-Windows-x64.zip) | [Extension and Rust connector](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Codex-and-Antigravity-Account-Switcher-Chrome-Windows-x64.zip) | [SHA-256](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/SHA256SUMS.txt) |
+| macOS 14+, Apple silicon and Intel | [Desktop preview](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Codex-and-Antigravity-Account-Switcher-Desktop-macOS-universal.zip) | [Chrome preview](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Codex-and-Antigravity-Account-Switcher-Chrome-macOS-universal.zip) | [SHA-256](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/SHA256SUMS-macOS.txt) |
 
-The Windows builds are unsigned. The Mac previews are ad hoc signed and lack Apple notarization. Check the hashes and use software you trust. Keep your OS security protections enabled. The Chrome extension is currently distributed unpacked through GitHub. [Release notes](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/tag/v0.4.1) · [Build from source](docs/RELEASE.md) · [Privacy](store/PRIVACY.md)
+The Windows builds are unsigned. The Mac previews are ad hoc signed and lack Apple notarization. Check the hashes and use software you trust. Keep your OS security protections enabled. The Chrome extension is currently distributed unpacked through GitHub. [Release notes](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/tag/v0.4.3) · [Build from source](docs/RELEASE.md) · [Privacy](store/PRIVACY.md)
 
-## What’s new in 0.4.1
+## What’s new in 0.4.3
 
-- **Watch usage arrive account by account.** Up to five independent checks can run at once. The active and pinned accounts get priority. One slow profile no longer hides the results from the others. Failed checks leave the last reading visible with an error.
-- **Speed up repeat checks.** In Settings, turn on **Faster repeat refreshes** to keep up to five local Codex processes ready for 60 seconds. Each click fetches fresh results. The option starts off and pauses with PIN protection, live subscription checks or automatic resets.
-- **Keep the last reading if a Windows save is blocked.** The app retries a busy file briefly and preserves the old copy if it still cannot write.
-- **See the reset directly on each card.** Compare five-hour countdowns, weekly and 30-day reset dates, credits and banked resets where the provider reports them. Optional live subscription checks show supported plan, renewal and payment information separately from the sign-in snapshot.
-- **Recognize your workspace.** Choose Summit, Tide, Dune, Grove, Aurora or a local photo for each profile. On Windows set wallpaper opacity from 0% to 50%. At 0% the overlay disappears and the photo stays saved. Matching Codex colors are independent.
-- **Use the tray or menu bar.** Pick the allowance the percentage should represent, set a low-usage threshold and opt into launch at login. Windows also offers a floating widget, a tray-only mode and a brief pointer highlight after a manual switch.
-- **Know when a release is available.** Desktop can check the project’s GitHub Releases page on request or hourly with permission. Installation remains manual.
+- **Get a faster first reading.** Open **Settings → Automation → Faster repeat refreshes**. If you already enabled this in an earlier version, select **Speed up the first refresh** to review the new option. Your existing setting keeps using the installed CLI until you opt in.
+- **Check five profiles at once.** Each manual refresh requests new data. For eligible accounts, the Rust app checks usage directly with ChatGPT and matches the workspace, user ID and email before saving a result. Incompatible responses go to the CLI. If the identity conflicts, the app stops that read and displays an error.
+- **Keep other windows clear on Windows.** The overlay checks its position when you leave Codex and before it reappears behind another app.
+- **Try both directions of a switch in the offline demo.** The HTML file contains the interface and sample data, and its checksum is included with the Windows downloads.
+
+## What you can do
+
+- **Read reset times on the account cards.** See five-hour, weekly and 30-day allowances where available, plus balances and banked resets. Watch results appear as each profile responds.
+- **Tell profiles apart.** Choose a picture and matching colors for each profile. Windows can show a click-through picture over Codex at 0–50% opacity. Set it to zero to hide the overlay and keep your photo.
+- **Work from the tray, menu bar or Chrome side panel.** Select the allowance window for the percentage, get low-usage alerts and review your usage history. Windows also offers a floating widget and a pointer highlight after switching.
 
 [First launch](docs/windows-first-run.png) · [Dark mode](docs/windows-dark.png) · [Compact view](docs/windows-narrow.png) · [Side panel](docs/Narrow.png) · [Wallpaper editor](docs/Personalize.png) · [Usage](docs/Usage.png)
 
-## Keeping accounts organized
+### Keeping accounts organized
 
 - Save up to 64 profiles. Search by name, address or note. Pin favorites, assign shortcuts, organize folders and reorder accounts within each provider. Switch back to the previous profile.
 - Review usage history, separate allowance averages, the reset calendar and a suggested account. Check freshness before relying on a recommendation.
@@ -51,7 +58,7 @@ Use one manager at a time. For Codex, use a supported file-backed ChatGPT sign-i
 ### Chrome on Windows
 
 1. Extract the Chrome ZIP. Open `chrome://extensions` in Chrome 120 or later, turn on **Developer mode**, select **Load unpacked** and choose the **extension** subfolder containing `manifest.json`.
-2. Open **Account-Switch-Setup.exe** once, or click **Connect Codex** to request the [same setup file](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.1/Account-Switch-Setup.exe) from GitHub. Verify the file and approve installation yourself. Chrome cannot install the native connector silently.
+2. Open **Account-Switch-Setup.exe** once, or click **Connect Codex** to request the [same setup file](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Account-Switch-Setup.exe) from GitHub. Verify the file and approve installation yourself. Chrome cannot install the native connector silently.
 3. Pin **Codex and Antigravity Account Switcher** in Chrome. Choose **Check connection** if prompted. The unpacked extension ID is `jkdfnpbkfdcmohlndmmjalfaoablnfbn`. Keep the extension folder in place.
 
 ### macOS preview
@@ -73,9 +80,9 @@ Read the [Mac setup and compatibility guide](docs/MACOS.md) before using either 
 | Current Codex login does not match this saved account | Check which account and workspace are actually open in Codex. If you recognize them, choose **Add account → Codex → Save current login**. This updates the matching saved profile. Check the active account again before switching. |
 | Codex is still running | Finish active work and quit Codex from its tray menu. Retry the switch and reopen Codex if needed. Forced exit can discard unsaved work. |
 
-## How fast is it?
+## How fast is a usage refresh?
 
-In a Windows test with five simulated profiles and encrypted storage, the first batch took **0.60 s**. With **Faster repeat refreshes** enabled, a repeat took **0.56 s**. The original took **0.62 s** initially and **0.54 s** on repeat. These are medians from nine rounds. A real refresh of five accounts on the earlier 0.4.0 build took **2.55 s** from reader startup to saving the results. Network and provider latency vary. [Measurements and reproduction steps](docs/BENCHMARKS.md)
+On one Windows laptop, a 0.4.3 test build with faster checks enabled returned **50 fresh readings out of 50** across five Codex profiles. The median first refresh took **1.09 s** and the median repeat took **0.77 s**. The original 0.2.7 engine returned four readings per attempt because the fifth profile used a 30-day allowance. Network timing varies. These measurements cover quota checks only. [See all ten trials and the test method](docs/BENCHMARKS.md)
 
 ## How it works
 
@@ -95,6 +102,10 @@ Earlier versions were named **Account Switch**. The storage directories, extensi
 [Privacy and retention](store/PRIVACY.md) · [Verification](docs/TESTING.md) · [Architecture and features](docs/FEATURES.md) · [Build and release](docs/RELEASE.md) · [Report a problem](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/issues)
 
 Please use fictional data in public issues. Never post login files, personal screenshots, PINs, backups or tokens.
+
+## Help improve the project
+
+If the switcher saves you time, a GitHub star helps others find it. For a useful [bug report](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/issues/new?template=bug_report.md), include your platform, edition, version, steps and expected result. The [test guide](docs/TESTING.md) explains how to work with fictional profiles.
 
 ## Credits
 

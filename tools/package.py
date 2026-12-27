@@ -36,6 +36,7 @@ def source():
     for area,patterns in {
         ".":["LICENSE","README.md",".gitignore"],
         ".github/workflows":["*.yml"],
+        ".github/ISSUE_TEMPLATE":["bug_report.md"],
         "desktop":["*.js","*.txt","*.swift"],
         "connector":["Cargo.toml","Cargo.lock","app.rc","build.rs","icon.ico","src/**/*.rs"],
         "docs":["*.md","windows-*.png","Dashboard.png","Narrow.png","Personalize.png","Usage.png"],"tools":["*.py","*.ps1"],"tests":["*.py","*.js"],
@@ -83,8 +84,8 @@ def demo(src):
     page=read("popup.html")
     page=page.replace('<link rel="stylesheet" href="popup.css">','<style>'+read("popup.css")+'</style>')
     page=page.replace("fonts/dm-sans.woff2",embed("fonts/dm-sans.woff2","font/woff2"))
-    # The offline file distributes an embedded typeface and carries its license.
-    notice=read("fonts/OFL.txt").replace("--","- -")
+    # The standalone demo ships without the ZIP's separate license files.
+    notice=(src["LICENSE"].decode("utf-8")+"\n\n"+read("fonts/OFL.txt")).replace("--","- -")
     page=page.replace("</head>",'<!-- '+notice+' -->\n</head>')
     symbols=read("symbols.svg").replace('<svg ','<svg style="display:none" aria-hidden="true" ',1)
     page=page.replace("<body>","<body>"+symbols)
@@ -97,7 +98,9 @@ def demo(src):
     assert "let demo=true;" in logic and "globalThis.chrome" not in logic
     page=page.replace('<script type="module" src="popup.js"></script>','<script type="module">'+logic+'</script>')
     page=page.replace("icons/128.png",embed("icons/128.png","image/png")).replace("setup.svg",embed("setup.svg","image/svg+xml"))
-    return page.replace('<meta charset="utf-8">','''<meta charset="utf-8">
+    # Git may check out the source as CRLF on Windows. Normalize before
+    # writing the single HTML document so text mode cannot double the CR.
+    return page.replace("\r\n","\n").replace('<meta charset="utf-8">','''<meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">''')
 
 def verify_signature(exe,thumbprint):
@@ -179,7 +182,7 @@ def main():
         archive(out/"Account-Switch-Store.zip",extension(src,args.url,store=True,digest=digest if args.publisher else ""))
     else:
         url=f"http://127.0.0.1:52743/{digest}/{EXE}"
-        (out/"Account-Switch-Demo.html").write_text(demo(src),encoding="utf-8")
+        (out/"Account-Switch-Demo.html").write_bytes(demo(src).encode("utf-8"))
         chrome=extension(src,url,digest=digest)
         # A separate, flat ZIP makes the extraction directory itself the
         # Chrome root. The Windows kit can keep its EXE outside this root.
@@ -189,14 +192,14 @@ def main():
         files["preview.py"]=src["tools/preview.py"].replace(b"PREVIEW_SHA256",digest.encode())
         files["Start download preview.cmd"]=b'@echo off\r\npython "%~dp0preview.py"\r\nif errorlevel 1 pause\r\n'
         files["Preview Codex wallpapers.cmd"]=b'@echo off\r\necho Bring Codex to the front. Five click-through pictures will appear for 8 seconds each.\r\necho Switching away pauses the preview. It ends within one minute. No installation or login changes.\r\n"%~dp0Account-Switch-Setup.exe" --preview-wallpaper\r\n'
-        files["START HERE.txt"]=("""Codex and Antigravity Account Switcher   /   Windows x64   /   Private preview
+        files["START HERE.txt"]=(f"""Codex and Antigravity Account Switcher   /   Windows x64   /   Private preview
 
 Want to try just the Windows wallpaper? Extract this ZIP, verify the
 included setup and open Preview Codex wallpapers.cmd. Bring Codex to the
 front. Five images appear for eight seconds each and vanish automatically.
 No install, login access or settings change is needed for the preview.
 
-Version 0.4.1 uses the same private Chrome ID and local profile store.
+Version {VERSION} uses the same private Chrome ID and local profile store.
 For an upgrade, disable the older unpacked extension in Chrome, close its
 tabs, and run the new setup. Update your unpacked folder with the files in
 the extension subfolder and re-enable it. Keep a single copy enabled.
@@ -231,7 +234,7 @@ Setup leaves your active login alone. 0.1.x cannot read all new settings.
 
 5. Use the picture button beside any account to personalize it. Pick a
    preset or local image. Show image over Codex is an optional Windows layer.
-   Save 1 to 50 percent opacity per account. Start at 5 to 8 for reading.
+   Save 0 to 50 percent opacity per account. Zero hides the overlay.
    The picture stays on visible areas of Codex behind other apps.
    Enable Match Codex colors for the next switch if you want them.
    Hide personal details pauses the image. Leave Chrome open for the layer.

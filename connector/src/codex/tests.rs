@@ -442,6 +442,32 @@ fn mock_cli_process_roundtrip() -> Result<()> {
     assert_eq!(ordinary["resets"], 1);
     assert_eq!(ordinary["consumed"], 0);
     assert!(!home.join("reset-happened").exists());
+    // A verified modern CLI returns usage first and the identity last.
+    // Neither an invalid member nor a mismatched workspace can be saved.
+    fs::write(home.join("modern"), [])?;
+    fs::write(home.join("paired"), [])?;
+    for (marker, expected) in [
+        ("wrong-member", "login has changed"),
+        ("wrong-workspace", "different workspace"),
+    ] {
+        fs::write(home.join(marker), [])?;
+        let error = usage(&home, None, &dir, None, key).unwrap_err();
+        assert!(error.to_string().contains(expected));
+        fs::remove_file(home.join(marker))?;
+    }
+    let pool = Warm::default();
+    for _ in 0..2 {
+        let mut reader = pool.checkout(&home);
+        let fast = usage(&home, None, &dir, Some(&mut reader), key)?;
+        assert_eq!(fast, ordinary);
+        assert!(reader.ready());
+        reader.park(None);
+        assert_eq!(pool.count(), 1);
+    }
+    pool.clear();
+    assert_eq!(fs::read(home.join("summary-reads"))?, b"....");
+    assert!(!home.join("reset-happened").exists());
+    fs::remove_file(home.join("paired"))?;
     let cancelled = usage(&home, Some(&AtomicBool::new(true)), &dir, None, key)?;
     assert_eq!(cancelled["consumed"], 0);
     assert!(!home.join("reset-happened").exists());

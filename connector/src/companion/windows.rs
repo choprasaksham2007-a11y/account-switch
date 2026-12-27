@@ -362,19 +362,26 @@ unsafe extern "system" fn focus_changed(
 }
 fn hide_picture(own: HWND) {
     WATCHED.set((0, 0));
+    park_picture(own);
+}
+
+// Hide and lower our own surface in one operation. A successful call alone
+// does not prove the topmost bit cleared when other windows are moving.
+// Recheck the result before a passive placement can make it visible again.
+fn park_picture(own: HWND) -> bool {
     unsafe {
-        ShowWindow(own, SW_HIDE);
-        if GetWindowLongPtrW(own, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0 {
-            SetWindowPos(
-                own,
-                HWND_NOTOPMOST,
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_HIDEWINDOW,
-            );
+        let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+        let raised = || GetWindowLongPtrW(own, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0;
+        if raised() {
+            SetWindowPos(own, HWND_BOTTOM, 0, 0, 0, 0, flags | SWP_HIDEWINDOW);
         }
+        if IsWindowVisible(own) != 0 {
+            ShowWindow(own, SW_HIDE);
+        }
+        if raised() {
+            SetWindowPos(own, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
+        }
+        IsWindow(own) != 0 && IsWindowVisible(own) == 0 && !raised()
     }
 }
 fn raise_picture(own: HWND, target: usize) -> bool {
@@ -983,6 +990,15 @@ pub(super) fn stop() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    // Offscreen windows still occupy the desktop's real z-order. Two test
+    // threads using HWND_TOPMOST or HWND_BOTTOM can move each other's anchors
+    // between the SetWindowPos call and the adjacent-window assertions.
+    static WINDOW_ORDER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn isolated_window_order() -> std::sync::MutexGuard<'static, ()> {
+        WINDOW_ORDER.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     #[test]
     fn opacity_has_half_strength_ceiling() {
         assert_eq!(layer_alpha(0), 0);
@@ -1084,6 +1100,7 @@ mod tests {
     }
     #[test]
     fn background_layer_stays_under_other_apps_and_tracks_resize() -> Result<()> {
+        let _order = isolated_window_order();
         // Use independent windows wholly outside the virtual desktop. They
         // model a second app covering a corner of a still-visible Codex.
         let cls = register_class()?;
@@ -1133,7 +1150,38 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn hidden_and_visible_layers_lose_topmost_before_reuse() -> Result<()> {
+        let _order = isolated_window_order();
+        let cls = register_class()?;
+        let layer = Window::new(LAYER, &cls)?;
+        unsafe {
+            let x = GetSystemMetrics(SM_XVIRTUALSCREEN) - 128;
+            let y = GetSystemMetrics(SM_YVIRTUALSCREEN) - 128;
+            assert_ne!(SetLayeredWindowAttributes(layer.0, 0, 128, LWA_ALPHA), 0);
+            for _ in 0..4 {
+                for mode in [SWP_SHOWWINDOW, SWP_HIDEWINDOW] {
+                    assert_ne!(
+                        SetWindowPos(layer.0, HWND_TOPMOST, x, y, 8, 8, SWP_NOACTIVATE | mode),
+                        0
+                    );
+                    assert_ne!(
+                        GetWindowLongPtrW(layer.0, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST,
+                        0
+                    );
+                    assert!(park_picture(layer.0));
+                    assert_eq!(IsWindowVisible(layer.0), 0);
+                    assert_eq!(
+                        GetWindowLongPtrW(layer.0, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST,
+                        0
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+    #[test]
     fn guarded_layer_demotes_on_focus_loss() -> Result<()> {
+        let _order = isolated_window_order();
         let cls = register_class()?;
         let layer = Window::new(LAYER, &cls)?;
         let watch = ForegroundGuard::new().context("No foreground observer")?;
@@ -1182,6 +1230,7 @@ mod tests {
     }
     #[test]
     fn isolated_offscreen_layer_becomes_visible_without_activation() -> Result<()> {
+        let _order = isolated_window_order();
         // Check WS_VISIBLE with the real style flags outside the visible desktop.
         let cls = register_class()?;
         let win = Window::new(LAYER, &cls)?;
@@ -1244,6 +1293,7 @@ mod tests {
     }
     #[test]
     fn noninteractive_layer_is_independent_and_does_not_take_focus() -> Result<()> {
+        let _order = isolated_window_order();
         let cls = register_class()?;
         let layer = Window::new(LAYER, &cls)?;
         unsafe {

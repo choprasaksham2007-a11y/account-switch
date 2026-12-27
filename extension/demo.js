@@ -45,7 +45,7 @@ export function demoState(defaults,desktop=false){
         }
     }
     for(const [i,h] of [2,13,35,52].entries())switches.push({at:date(-h),id:accounts[i%3].id,ms:1840+i*120});
-    return {version:'0.4.1',platform:'preview',settings:{keepReaders:false,liveBilling:false,checkReleases:false,hideOnClose:false,...defaults,showFive:true},log:[],accounts,
+    return {version:'0.4.3',platform:'preview',settings:{keepReaders:false,directUsage:false,liveBilling:false,checkReleases:false,hideOnClose:false,...defaults,showFive:true},log:[],accounts,
         capabilities:{nativeDesktop:desktop,readerPool:true,billing:true,zeroOpacity:true,startup:desktop,updates:desktop,macProtection:true},startup:false,
         security:{locked:false,pin:false,encrypted:false,hello:false,idleMinutes:15},history:{samples,switches}};
 }

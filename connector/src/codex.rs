@@ -5,6 +5,7 @@
 
 mod auth;
 pub(crate) mod billing;
+mod direct;
 mod rpc;
 mod usage;
 mod warm;
@@ -16,6 +17,7 @@ use auth::{Credential, auth_lock, check_binding};
 use serde_json::Value;
 use std::{path::Path, sync::atomic::AtomicBool};
 
+pub(crate) use direct::{manual_usage, standard_usage_route};
 pub use usage::usage;
 
 pub fn identity(home: &Path) -> Result<Value> {

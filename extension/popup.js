@@ -1102,6 +1102,9 @@ async function change(key,value){
     }
     if(key==='monitor'&&!value){settings.autoReset=false;if(featureSet())settings.autoSwitch=false;}
     if(key==='tray'&&!value&&settings.hideOnClose)settings.hideOnClose=false;
+    // An older connector has no directUsage field. Do not send it new keys.
+    // A legacy reader preference alone never opts someone into direct reads.
+    if(key==='keepReaders'&&Object.hasOwn(settings,'directUsage'))settings.directUsage=!!value;
     if(key==='keepReaders'&&value){
         draw();restore();
         confirmAction({heading:t(key),body:t('readerConsent'),accept:t('turnOn'),confirm:apply});
@@ -1206,6 +1209,7 @@ function settingsPage(){
     const trayAvailable=mac||settings.tray;
     const readers=state.capabilities?.readerPool&&Object.hasOwn(settings,'keepReaders');
     const pauseReaders=state.security?.pin||settings.autoReset||settings.liveBilling;
+    const localOnly=readers&&settings.keepReaders&&settings.directUsage!==true;
     const quotaWindows={five:t('five'),weekly:t('weekly')};
     const pane=div('pane inset settings',
         section('display'),
@@ -1227,7 +1231,9 @@ function settingsPage(){
         pref('monitor'),para(t(desktop?'desktopMonitor':'monitorHint')),
         !desktop&&pref('low',levels,!settings.monitor),
         readers&&pref('keepReaders',null,pauseReaders&&!settings.keepReaders),
-        readers&&para(t(pauseReaders?'readerPause':'readerHint')),
+        readers&&para(t(pauseReaders?'readerPause':localOnly?'readerLocal':'readerHint')),
+        localOnly&&!pauseReaders&&settings.directUsage===false&&
+            button(t('readerUpgrade'),()=>change('keepReaders',true),'refresh','secondary full'),
         billingAvailable()&&pref('liveBilling'),billingAvailable()&&para(t('billingConsent')),
         featureSet()&&pref('autoSwitch',null,!settings.monitor),featureSet()&&para(t(riskNotice('autoSwitch'))),
         pref('autoReset',null,!settings.monitor),para(t('spendIntro')),

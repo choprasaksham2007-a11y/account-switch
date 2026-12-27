@@ -56,6 +56,10 @@ pub struct Settings {
     live_billing: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     keep_readers: bool,
+    // Older versions asked only about keeping local CLI processes in memory.
+    // Missing consent must never enable a direct provider request on upgrade.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    direct_usage: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     hide_on_close: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -94,6 +98,7 @@ impl Default for Settings {
             restore_project: false,
             live_billing: false,
             keep_readers: false,
+            direct_usage: false,
             hide_on_close: false,
             highlight_pointer: false,
             check_releases: false,
@@ -361,6 +366,7 @@ impl Index {
         let mut options = serde_json::to_value(&settings).unwrap_or_default();
         options["liveBilling"] = settings.live_billing.into();
         options["keepReaders"] = settings.keep_readers.into();
+        options["directUsage"] = settings.direct_usage.into();
         options["checkReleases"] = settings.check_releases.into();
         options["hideOnClose"] = settings.hide_on_close.into();
         options["highlightPointer"] = settings.highlight_pointer.into();
@@ -847,8 +853,11 @@ impl Store {
                 let a = db.accounts.remove(i);
                 db.accounts.insert(j, a);
             }
-            Request::Settings { settings } => {
+            Request::Settings { mut settings } => {
                 settings.check()?;
+                if !settings.keep_readers {
+                    settings.direct_usage = false;
+                }
                 if settings.auto_reset != db.settings.auto_reset {
                     db.event(if settings.auto_reset {
                         "Automatic resets enabled"

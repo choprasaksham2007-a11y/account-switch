@@ -104,7 +104,7 @@ fn read(
     };
     let before = checked()?;
     let mut query = |id: &Credential| {
-        let token = id.subscription_access().map_err(|_| "signin")?;
+        let token = id.provider_access().map_err(|_| "signin")?;
         let response = fetch(&id.workspace, &token).map_err(|_| "unavailable")?;
         parse(response, &id.workspace)
     };

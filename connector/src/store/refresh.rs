@@ -220,6 +220,7 @@ impl Store {
         encrypted: bool,
         reset: Option<&AtomicBool>,
         reuse: Option<&codex::Warm>,
+        direct: bool,
     ) -> Result<Value> {
         let home = self.home(a.id);
         let mut reader = reuse
@@ -242,7 +243,15 @@ impl Store {
                         "Login changed outside Account Switcher. Register current."
                     );
                 }
-                let usage = codex::usage(dir, reset, &home, reader.as_mut(), &a.key)?;
+                let usage = if direct
+                    && reset.is_none()
+                    && !reader.as_ref().is_some_and(|r| r.ready())
+                    && let Some(result) = codex::manual_usage(dir, &a.key)?
+                {
+                    result
+                } else {
+                    codex::usage(dir, reset, &home, reader.as_mut(), &a.key)?
+                };
                 ensure!(
                     codex::identity(dir)?["key"] == a.key,
                     "Profile changed during refresh."
@@ -308,6 +317,13 @@ impl Store {
             .and_then(|p| p.warm.as_ref())
             .filter(|_| !db.security.has_pin() && !auto);
         let keep_saved = db.settings.keep_readers && !db.settings.live_billing;
+        // Only explicit, eligible foreground refreshes with faster reads on.
+        // No change to timers, verification after a switch or reset workflows.
+        let direct = warm.is_some()
+            && keep_saved
+            && db.settings.direct_usage
+            && !db.settings.auto_reset
+            && codex::standard_usage_route();
         let mut consumed = 0u64;
         let mut done = 0;
         // Only the opt-in redemption step is serialized. Verification never
@@ -328,6 +344,7 @@ impl Store {
                                 || keep_saved
                                     && jobs.iter().take(MAX_WORKERS).any(|(i, _)| i == index)
                         }),
+                        direct,
                     ),
                 )
             },

@@ -1,4 +1,4 @@
-//! Quota and opt-in expiring credits. Usage and redemptions use the installed CLI.
+//! Shared quota presentation and CLI-backed usage and credit operations.
 use super::{Reader, auth::Credential, rpc::Server};
 use crate::platform::{atomic_write, reject_links};
 use anyhow::{Context, Result, anyhow, ensure};
@@ -70,6 +70,21 @@ pub(super) fn validate_user(identity: &Credential, data: &Value) -> Result<()> {
 fn public_usage(identity: &Credential, account: &Value, data: &Value) -> Result<Value> {
     validate_user(identity, account)?;
     let bucket = snapshot(data, &identity.workspace)?;
+    render(
+        identity,
+        bucket,
+        &account["account"]["planType"],
+        &data["rateLimitResetCredits"]["availableCount"],
+    )
+    .context("No supported Codex usage window was returned.")
+}
+
+pub(super) fn render(
+    identity: &Credential,
+    bucket: &Value,
+    account_plan: &Value,
+    available: &Value,
+) -> Option<Value> {
     let valid_plan = |s: &&str| {
         !s.is_empty()
             && s.len() <= 64
@@ -79,7 +94,7 @@ fn public_usage(identity: &Credential, account: &Value, data: &Value) -> Result<
     let plan = bucket["planType"]
         .as_str()
         .filter(valid_plan)
-        .or_else(|| account["account"]["planType"].as_str().filter(valid_plan))
+        .or_else(|| account_plan.as_str().filter(valid_plan))
         .or(identity.plan.as_deref());
     let credits = &bucket["credits"];
     let balance = if credits["hasCredits"] == true && credits["unlimited"] == false {
@@ -97,7 +112,7 @@ fn public_usage(identity: &Credential, account: &Value, data: &Value) -> Result<
     };
     let mut out = json!({
         "five":null,"weekly":null,"thirty":null,"resetFive":null,"resetWeekly":null,"resetThirty":null,
-        "resets":data["rateLimitResetCredits"]["availableCount"].as_u64(),
+        "resets":available.as_u64(),
         "credits":balance,"plan":plan,"validUntil":identity.valid_until,
         "subscriptionCheckedAt":identity.checked,"consumed":0
     });
@@ -121,11 +136,8 @@ fn public_usage(identity: &Credential, account: &Value, data: &Value) -> Result<
         out[amount] = json!((100.0 - used).round().clamp(0., 100.) as u8);
         out[reset] = json!(w["resetsAt"].as_i64().and_then(iso));
     }
-    ensure!(
-        !out["five"].is_null() || !out["weekly"].is_null() || !out["thirty"].is_null(),
-        "No supported Codex usage window was returned."
-    );
-    Ok(out)
+    let supported = !out["five"].is_null() || !out["weekly"].is_null() || !out["thirty"].is_null();
+    supported.then_some(out)
 }
 
 /// Keep only hashed event keys and timestamps in local recovery data. Never
@@ -244,24 +256,34 @@ pub fn usage(
     let ready = reuse
         .as_deref_mut()
         .and_then(|reader| reader.take(home, &initial));
-    let (mut server, account) = if let Some(mut server) = ready {
+    let (mut server, checked) = if let Some(mut server) = ready {
         match server.account() {
-            Ok(account) => (server, account),
+            Ok(account) => (server, Some(account)),
             Err(_) => {
                 drop(server);
                 initial.verify(home)?;
-                let mut fresh = Server::new(home)?;
-                let account = fresh.account()?;
-                (fresh, account)
+                (Server::new(home)?, None)
             }
         }
     } else {
-        let mut fresh = Server::new(home)?;
-        let account = fresh.account()?;
-        (fresh, account)
+        (Server::new(home)?, None)
     };
-    validate_user(&initial, &account)?;
-    let limits = server.limits()?;
+    let (account, limits) = if checked.is_none() && reset.is_none() && server.summary_reads {
+        // The CLI confirmed its profile directory. Recheck the exact login
+        // after launch before overlapping two read-only requests. No results
+        // can leave this function before both identity checks have passed.
+        initial.verify(home)?;
+        let (account, limits) = server.poll()?;
+        validate_user(&initial, &account)?;
+        (account, limits)
+    } else {
+        let account = match checked {
+            Some(account) => account,
+            None => server.account()?,
+        };
+        validate_user(&initial, &account)?;
+        (account, server.limits(reset.is_some())?)
+    };
     let current = Credential::read(home)?;
     ensure!(
         current.key == initial.key,
@@ -295,7 +317,7 @@ pub fn usage(
         match reset {
             Ok((count, true)) => {
                 let recheck = server
-                    .limits()
+                    .limits(true)
                     .and_then(|fresh| public_usage(&current, &account, &fresh));
                 if let Ok(updated) = recheck {
                     result = updated;

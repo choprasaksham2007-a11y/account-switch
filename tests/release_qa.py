@@ -73,6 +73,7 @@ for name in ("Source","Store-DRAFT","Store-Kit","Windows","Chrome"):
             assert (folder/(setup+".sha256")).read_text().split()[0]==digest
             assert digest in z.read("extension/release.js").decode()
             assert b'--preview-wallpaper' in z.read('Preview Codex wallpapers.cmd')
+            assert f"Version {version}".encode() in z.read("START HERE.txt")
             for line in z.read('SHA256SUMS.txt').decode().splitlines():
                 expected,filename=line.split('  ',1)
                 assert hashlib.sha256(z.read(filename)).hexdigest()==expected,filename
@@ -84,6 +85,12 @@ for name in ("Source","Store-DRAFT","Store-Kit","Windows","Chrome"):
                 assert "AccountSwitch/"+n in z.namelist()
         print("PASS",name,len(z.namelist()),"files")
 
+demo=folder/"Account-Switch-Demo.html"
+assert b"\r\r\n" not in demo.read_bytes()
+assert (root/"LICENSE").read_text("utf-8").strip() in demo.read_text("utf-8")
+if len(sys.argv)>2:
+    assert demo.read_bytes()==Path(sys.argv[2]).read_bytes()
+
 with sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True)
     try:
@@ -93,7 +100,7 @@ with sync_playwright() as pw:
             errors=[]
             page.on("pageerror",lambda e:errors.append(str(e)))
             page.on("request",lambda r: errors.append("external URL") if r.url.startswith(("https:","http:")) else None)
-            page.goto((folder/"Account-Switch-Demo.html").as_uri())
+            page.goto(demo.as_uri())
             page.locator(".profile.active").filter(has_text="Design studio").wait_for()
             page.locator(".profile").filter(has_text="Personal").locator(".quick").click()
             page.get_by_role("button",name="Switch account",exact=True).click()

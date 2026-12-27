@@ -34,6 +34,8 @@ fn main() {
     assert_eq!(env::args().last().as_deref(), Some("app-server"));
     let mut seq = 0;
     let mut redeemed = false;
+    let modern = home.join("modern").exists();
+    let mut pending = None;
     for line in io::stdin().lock().lines() {
         let line = line.unwrap();
         if line.contains(r#""method":"initialized""#) {
@@ -45,11 +47,41 @@ fn main() {
         let output = if line.contains(r#""method":"initialize""#) {
             assert_eq!(seq, 1);
             assert!(line.contains("account_switch"));
-            r#"{"userAgent":"test-cli"}"#.to_owned()
+            if modern {
+                let path = home
+                    .to_str()
+                    .unwrap()
+                    .replace('\\', "\\\\")
+                    .replace('"', "\\\"");
+                format!(
+                    r#"{{"userAgent":"account_switch/0.180.0-alpha.5.1 (Test)","codexHome":"{path}"}}"#
+                )
+            } else {
+                r#"{"userAgent":"test-cli"}"#.to_owned()
+            }
         } else if line.contains("account/read") {
             assert!(line.contains(r#""refreshToken":false"#));
-            r#"{"account":{"type":"chatgpt","email":"sam@example.test","planType":"team"},"workspaceRouting":{"chatgptAccountId":"team"}}"#.into()
+            let mut identity=r#"{"account":{"type":"chatgpt","email":"sam@example.test","planType":"team"},"workspaceRouting":{"chatgptAccountId":"team"}}"#.to_owned();
+            if home.join("wrong-member").exists() {
+                identity = identity.replace("sam@example.test", "other@example.test");
+            }
+            if home.join("paired").exists() && seq == 2 {
+                // A concurrent server may return quota before identity.
+                pending = Some(identity);
+                continue;
+            }
+            identity
         } else if line.contains("account/rateLimits/read") {
+            let summary = line.contains(r#""excludeResetCreditDetails":true"#);
+            assert_eq!(summary, modern && home.join("paired").is_file());
+            if summary {
+                let mut log = fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open("summary-reads")
+                    .unwrap();
+                log.write_all(b".").unwrap();
+            }
             let expires = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
@@ -58,8 +90,16 @@ fn main() {
             let left = if redeemed { "0" } else { "1" };
             let consumed = if redeemed { "0" } else { "87" };
             let status = if redeemed { "redeemed" } else { "available" };
-            r#"{"accountId":"team","rateLimits":{"primary":{"usedPercent":USED,"windowDurationMins":300,"resetsAt":1999999999},"secondary":{"usedPercent":22,"windowDurationMins":10080,"resetsAt":2000000000}},"rateLimitResetCredits":{"availableCount":LEFT,"credits":[{"id":"fixture-id","status":"STATE","resetType":"codexRateLimits","expiresAt":EXPIRY}]}}"#
-                .replace("USED",consumed).replace("LEFT",left).replace("STATE",status).replace("EXPIRY",&expires.to_string())
+            let mut output = r#"{"accountId":"team","rateLimits":{"primary":{"usedPercent":USED,"windowDurationMins":300,"resetsAt":1999999999},"secondary":{"usedPercent":22,"windowDurationMins":10080,"resetsAt":2000000000}},"rateLimitResetCredits":{"availableCount":LEFT,"credits":[{"id":"fixture-id","status":"STATE","resetType":"codexRateLimits","expiresAt":EXPIRY}]}}"#
+                .replace("USED",consumed).replace("LEFT",left).replace("STATE",status).replace("EXPIRY",&expires.to_string());
+            if summary {
+                output.truncate(output.find(r#""credits":["#).unwrap());
+                output.push_str(r#""credits":null}}"#);
+            }
+            if home.join("wrong-workspace").exists() {
+                output = output.replace("team", "wrong");
+            }
+            output
         } else if line.contains("account/rateLimitResetCredit/consume") {
             assert!(!redeemed);
             assert!(line.contains("fixture-id") && line.contains("idempotencyKey"));
@@ -71,6 +111,9 @@ fn main() {
         };
         println!(r#"{{"method":"account/updated","params":{{}}}}"#);
         println!(r#"{{"id":{seq},"result":{output}}}"#);
+        if let Some(identity) = pending.take() {
+            println!(r#"{{"id":2,"result":{identity}}}"#);
+        }
         io::stdout().flush().unwrap();
     }
 }

@@ -1,4 +1,4 @@
-# Codex and Antigravity Account Switcher 0.4.1 feature map
+# Codex and Antigravity Account Switcher 0.4.3 feature map
 
 The reference is the MIT-licensed [Codex Account Switcher revision 129fc96](https://github.com/liuzhao1225/codex-account-switcher/tree/129fc96f546a2d85af5e940a6bef1b68616e365e). The upstream repository contains its own implementation and platform projects. The desktop app and Chrome extension use the same Rust profile engine and a bundled web interface. Windows hosts it in WebView2 and the Mac preview uses AppKit and WebKit. Chrome talks to a local native messaging connector.
 
@@ -6,7 +6,7 @@ The reference is the MIT-licensed [Codex Account Switcher revision 129fc96](http
 | --- | --- | --- |
 | Standalone Windows app | `connector/src/desktop.rs`, `connector/src/desktop/`, `desktop/bridge.js` | Rust Win32 window, embedded interface, profile worker, dashboard, first-run setup, demo, usage checks and tray events. No browser extension or local server. |
 | Local profile registry and switching | `connector/src/store.rs`, `codex.rs`, `codex/auth.rs` | Isolated staging, identity and workspace checks, single-writer locks, file rotation protection, verify and restore, up to 64 saved profiles. |
-| Codex browser login and quota | `codex/rpc.rs`, `codex/usage.rs` | Local installed CLI, file-backed browser sign-ins, five-hour, weekly and 30-day limits, credits and reset times. Optional post-switch verification checks the active login and usage without spending resets. Each batch runs up to five independent checks. By default a manual read can reuse the active CLI for 60 seconds when the PIN and automatic resets are off. The optional **Faster repeat refreshes** setting extends this to up to five profiles. It also requires live billing to be off. |
+| Codex browser login and quota | `codex/rpc.rs`, `codex/usage.rs`, `codex/direct.rs` | Local installed CLI, file-backed browser sign-ins, five-hour, weekly and 30-day limits, credits and reset times. Optional post-switch verification checks the active login and usage without spending resets. Each batch runs up to five independent checks. By default a manual read can reuse the active CLI for 60 seconds when the PIN and automatic resets are off. The optional **Faster repeat refreshes** setting extends this to up to five profiles. It also requires live billing to be off. |
 | Expiring banked resets | `codex/usage.rs` | Explicit consent, eligibility windows, pre-commit attempt history and repeat suppression. Usage data must identify the workspace. Missed checks are possible if the manager is closed or suspended. |
 | Subscription status | `codex/auth.rs`, `codex/billing.rs`, `store/subscriptions.rs`, `extension/popup.js` | Sign-in snapshots plus optional native subscription checks, expiry, renewal and payment status where available. One inactive-account retry after a 401. Errors and unknown values remain visible. The provider endpoint is unofficial and can change. |
 | Antigravity | `connector/src/antigravity.rs` | Normal CLI login, local registration, quota groups and keyring or file switching. Only synthetic fixture tests have run. |
@@ -31,6 +31,16 @@ Chrome loads a single local service worker. Only the associated popup, dashboard
 Setup installs under the current user’s application data folder and registers `com.accountswitch.connector` with Chrome. The installed host does not listen on any network port. The optional test server is an independent script serving one setup file on loopback. Provider sign-in may use the provider CLI's standard browser callback.
 
 Status reads the local index. The active label records the last registered or switched identity. After a change outside Account Switcher, register the actual current login again. Switching rechecks local state before writing. The refresh queue prioritizes active and pinned profiles, reports partial results and coalesces duplicate starts. A waiting dashboard receives changes when a profile finishes. An older connector uses polling. A foreground change stops new jobs and waits for in-flight provider work to finish. A single writer saves results. Only opt-in credit redemption is serialized. Optional billing follows the usage phase. This does not preserve running Codex work across a restart.
+
+### How a usage refresh works
+
+**Faster repeat refreshes** can also speed up the first manual read for eligible accounts. This is off by default. If the option was already on before 0.4.3, only the original CLI reuse stays active until you choose **Speed up the first refresh** in Settings and confirm. Turning off the setting disables both the direct read and extra readers. The native app requests fresh usage from the fixed ChatGPT usage endpoint and requires the response to match the saved workspace, user ID and email. It checks that the login file did not change during the request. Only quota fields reach the dashboard. A mismatched identity fails the read.
+
+The Codex CLI handles expired sign-ins, custom providers and responses without enough information to verify the account. Automatic refreshes, credit redemption and verification after a switch continue to use the CLI.
+
+When a new CLI reader confirms the expected profile folder, the switcher checks the saved sign-in again. With a recognized Codex CLI in the 0.180 series or a later 0.x series, the reader can request account identity and usage together. Both responses must match the request IDs. The switcher checks the identity and workspace before it displays or saves any numbers. Earlier and unrecognized versions keep separate requests.
+
+Each repeat asks Codex for fresh usage. A reused reader first verifies the account so a disconnected reader can be replaced before that request. When the CLI supports a summary, the switcher requests the reset count and skips the extra lookup for individual credits. Automatic credit redemption always uses separate account verification and a detailed credit lookup.
 
 ## Comparing the two projects
 

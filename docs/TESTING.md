@@ -1,14 +1,14 @@
-# Verification for Account Switcher 0.4.1
+# Verification for Account Switcher 0.4.3
 
 The local Windows checks used the current Rust connector, WebView2 dashboard and unpacked extension. All real-account observations were made locally. Automated suites use empty or fictional profiles.
 
 ## Current coverage
 
-- **Windows** passed 85 Desktop and 84 connector Rust tests locally. The suites overlap. Each leaves five machine-dependent checks out of the default run. Formatting and Clippy with warnings denied passed. New tests verify temporary file contention, rejection of redirected account folders, idle expiry, per-profile reader invalidation and removal of temporary protected logins. The 0.4.0 process checks passed 100 repeated read-only scans.
-- **Chrome and Desktop** passed simulated switching and return, encrypted-profile storage, isolated demo, red force confirmation, independent opacity including 0%, offscreen layer placement, rollback checks and staged profile cleanup. The dashboard test covers partial results, duplicate refresh clicks, opt-in billing, profile errors and five locales.
-- **Live refresh in 0.4.0** completed for five authorized Codex profiles in the packaged Windows desktop app. All five received a current reading with no reported errors. No account was switched. Monitoring, automatic switching, automatic reset use and live billing were off. [Timing and limitations](BENCHMARKS.md)
-- **Mac** has separate native jobs on Apple silicon and Intel. They compile the Swift shell, run the Rust tests, build universal binaries, verify the extracted bundles and exercise the actual dashboard with an empty account store and the fictional demo. The tests do not sign in or exercise the user’s login Keychain.
-- **Limits** include no real 0.4.1 account refresh, switch or production billing check, no verified Chrome Web Store listing, no notarized Mac distribution and no independent security audit.
+- **Windows** passed 100 tests for Desktop and 99 for the Chrome connector locally. The suites overlap. Five machine-dependent checks per edition are excluded from the default runs. The empty-home CLI check passed separately. Coverage includes matching identities and workspaces, rejecting changed logins, unsupported usage responses, the upgrade consent path and wallpaper placement for both visible and hidden layers.
+- **Chrome and Desktop** use fictional profiles to exercise switching, restoration, the dashboard, refresh progress, stored-login protection, billing consent, privacy controls and the offline demo.
+- **Live refresh in a 0.4.3 test build** returned 50 fresh readings across ten Windows checks. A later release review tightened error handling and added separate upgrade consent. The live measurements preceded those changes. [Timing and limitations](BENCHMARKS.md)
+- **Mac** has separate native jobs on Apple silicon and Intel. They compile the Swift shell, run the Rust tests, build universal binaries, verify the extracted bundles and exercise the dashboard with an empty account store and the fictional demo.
+- **Limits** include no live 0.4.3 account switch, Antigravity sign-in or production billing test. The Chrome distribution is unpacked, the Mac preview lacks notarization and an independent security audit has not been performed.
 
 ```powershell
 python -B tests/dashboard_parity_qa.py

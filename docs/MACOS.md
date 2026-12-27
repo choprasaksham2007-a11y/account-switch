@@ -1,6 +1,6 @@
 # Codex and Antigravity Account Switcher for macOS
 
-Version 0.4.1 includes a Mac desktop preview and a separate Chrome preview. Both require macOS 14 or later. The universal archives contain native Apple silicon and Intel code. The desktop app uses AppKit, WebKit and a Rust worker connected through private pipes.
+Version 0.4.3 includes a Mac desktop preview and a separate Chrome preview. Both require macOS 14 or later. The universal archives contain native Apple silicon and Intel code. The desktop app uses AppKit, WebKit and a Rust worker connected through private pipes.
 
 **The preview is ad hoc signed.** It has no Developer ID signature or Apple notarization. A successful integrity check establishes that a bundle matches its signature. It does not establish the publisher’s identity. If macOS blocks a downloaded preview, keep Gatekeeper enabled and build from reviewed source or wait for a notarized release.
 
@@ -15,7 +15,7 @@ The Mac app supports saved profiles, a menu-bar allowance, low-usage alerts, bil
 
 ## Storage and removal
 
-New Mac stores protect saved login copies with an encryption key stored in the user’s login Keychain. With the optional **Faster repeat refreshes** setting, the CLI can keep sign-ins in memory for 60 seconds. For encrypted accounts the temporary login files are removed before the idle interval. The working directories are removed when the readers close. The provider's active credential files stay where the provider manages them. The account index, images and usage history are readable to the current user. The browser bridge accepts structured commands from the bundled page and returns profile details without raw provider credentials.
+New Mac stores protect saved login copies with an encryption key stored in the user’s login Keychain. With **Faster repeat refreshes** enabled, the CLI can keep sign-ins in memory for 60 seconds. After consent, manual checks can also use the [ChatGPT usage service](../store/PRIVACY.md#network-activity-and-choices). For encrypted accounts the temporary login files are removed before the idle interval. The working directories are removed when the readers close. The provider's active credential files stay where the provider manages them. The account index, images and usage history are readable to the current user. The browser bridge accepts structured commands from the bundled page and returns profile details without raw provider credentials.
 
 To remove the Chrome edition, remove the extension and run the included setup binary with `--uninstall` from the directory where the setup app was extracted.
 

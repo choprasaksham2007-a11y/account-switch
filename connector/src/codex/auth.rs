@@ -238,11 +238,48 @@ impl Credential {
         })
     }
 
-    pub(super) fn subscription_access(&self) -> Result<Zeroizing<String>> {
+    pub(super) fn provider_access(&self) -> Result<Zeroizing<String>> {
         let mut login: LoginFile = serde_json::from_slice(&self.bytes).map_err(|_| anyhow!(BAD))?;
         Ok(Zeroizing::new(std::mem::take(
             &mut login.tokens.access_token,
         )))
+    }
+
+    // Claims are only an eligibility filter. The usage service must validate
+    // the access token and return a matching workspace, member and email.
+    pub(super) fn usage_access(&self, home: &Path) -> Result<Option<Zeroizing<String>>> {
+        let token = self.provider_access()?;
+        let Some(access) = claims(&token) else {
+            return Ok(None);
+        };
+        let account = &access["https://api.openai.com/auth"];
+        if access["iss"] != "https://auth.openai.com"
+            || access["exp"]
+                .as_i64()
+                .is_none_or(|exp| exp <= Utc::now().timestamp() + 300)
+            || account["chatgpt_account_id"].as_str() != Some(self.workspace.as_str())
+            || self.user.is_none()
+            || owner(account) != self.user.as_deref()
+        {
+            return Ok(None);
+        }
+        // Keep custom, proxied or managed provider routes on the official CLI.
+        let cfg = settings(home)?;
+        if [
+            "chatgpt_base_url",
+            "model_provider",
+            "openai_base_url",
+            "forced_chatgpt_workspace_id",
+            "network",
+            "proxy",
+            "profile",
+        ]
+        .iter()
+        .any(|key| cfg.contains_key(*key))
+        {
+            return Ok(None);
+        }
+        Ok(Some(token))
     }
 
     pub(super) fn public(&self) -> Value {

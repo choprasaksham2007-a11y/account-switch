@@ -1,12 +1,13 @@
-//! Two read-only HTTPS requests. No URL or HTTP header is accepted from the UI.
+//! Fixed read-only HTTPS requests. No URL or HTTP header is accepted from the UI.
 //! Native OS trust, no cookies, no redirects and no forwarding of transport diagnostics.
 use anyhow::{Result, bail, ensure};
-use std::{io::Read, time::Duration};
+use std::{io::Read, sync::OnceLock, time::Duration};
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 pub(crate) const RELEASES: &str = "https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/latest";
 const LATEST: &str = "https://api.github.com/repos/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/latest";
 const SUBSCRIPTION: &str = "https://chatgpt.com/backend-api/subscriptions?account_id=";
+const USAGE: &str = "https://chatgpt.com/backend-api/wham/usage";
 const MAX: u64 = 1_048_576;
 
 pub(crate) struct Response {
@@ -15,6 +16,10 @@ pub(crate) struct Response {
 }
 
 fn client() -> ureq::Agent {
+    https_client(15, 1)
+}
+
+fn https_client(timeout: u64, idle: usize) -> ureq::Agent {
     ureq::Agent::config_builder()
         .tls_config(
             TlsConfig::builder()
@@ -27,7 +32,10 @@ fn client() -> ureq::Agent {
         .http_status_as_error(false)
         .max_redirects(0)
         .max_redirects_will_error(false)
-        .timeout_global(Some(Duration::from_secs(15)))
+        .max_idle_connections(idle)
+        .max_idle_connections_per_host(idle)
+        .max_idle_age(Duration::from_secs(55))
+        .timeout_global(Some(Duration::from_secs(timeout)))
         .user_agent(concat!("account-switch/", env!("CARGO_PKG_VERSION")))
         .build()
         .into()
@@ -47,25 +55,49 @@ fn read(mut response: ureq::http::Response<ureq::Body>) -> Result<Response> {
     Ok(Response { code, bytes })
 }
 
-pub(crate) fn subscription(workspace: &str, access: &str) -> Result<Response> {
+fn authenticated(
+    agent: &ureq::Agent,
+    endpoint: Endpoint,
+    workspace: &str,
+    access: &str,
+) -> Result<Response> {
     ensure!(
         valid_workspace(workspace) && valid_token(access),
-        "Invalid subscription login."
+        "Invalid Codex sign-in."
     );
     let value = zeroize::Zeroizing::new(format!("Bearer {access}"));
     let mut authorization = ureq::http::HeaderValue::from_str(&value)
-        .map_err(|_| anyhow::anyhow!("Invalid subscription login."))?;
+        .map_err(|_| anyhow::anyhow!("Invalid Codex sign-in."))?;
     authorization.set_sensitive(true);
-    let response = client()
-        .get(format!("{SUBSCRIPTION}{workspace}"))
+    let request = match endpoint {
+        Endpoint::Usage => agent.get(USAGE).header("Cache-Control", "no-cache"),
+        Endpoint::Subscription => agent.get(format!("{SUBSCRIPTION}{workspace}")),
+    };
+    let response = request
         .header("Accept", "application/json")
         .header("ChatGPT-Account-ID", workspace)
         .header("OpenAI-Beta", "codex-1")
         .header("Originator", "account-switch")
         .header("Authorization", authorization)
         .call()
-        .map_err(|_| anyhow::anyhow!("Could not check subscription."))?;
+        .map_err(|_| anyhow::anyhow!("Could not contact the Codex service."))?;
     read(response)
+}
+enum Endpoint {
+    Usage,
+    Subscription,
+}
+
+pub(crate) fn subscription(workspace: &str, access: &str) -> Result<Response> {
+    authenticated(&client(), Endpoint::Subscription, workspace, access)
+}
+
+/// A connection may be reused, never an authorization header or a reading.
+/// Cookies are disabled at compile time. No user-controlled origin or redirect.
+pub(crate) fn usage(workspace: &str, access: &str) -> Result<Response> {
+    static CLIENT: OnceLock<ureq::Agent> = OnceLock::new();
+    let agent = CLIENT.get_or_init(|| https_client(7, 5));
+    authenticated(agent, Endpoint::Usage, workspace, access)
 }
 fn valid_workspace(s: &str) -> bool {
     (1..=160).contains(&s.len())
