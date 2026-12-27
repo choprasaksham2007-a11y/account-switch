@@ -1,9 +1,9 @@
-# Account Switch
+# Codex and Antigravity Account Switcher
 
-[![Windows tests](https://github.com/choprasaksham2007-a11y/account-switch/actions/workflows/windows-tests.yml/badge.svg?branch=main)](https://github.com/choprasaksham2007-a11y/account-switch/actions/workflows/windows-tests.yml)
-[![Mac tests](https://github.com/choprasaksham2007-a11y/account-switch/actions/workflows/mac-tests.yml/badge.svg?branch=main)](https://github.com/choprasaksham2007-a11y/account-switch/actions/workflows/mac-tests.yml)
+[![Windows tests](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/windows-tests.yml/badge.svg?branch=main)](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/windows-tests.yml)
+[![Mac tests](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/mac-tests.yml/badge.svg?branch=main)](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/mac-tests.yml)
 
-**See which of your Codex accounts has time left, when it resets and which workspace you’re using.** Switch from a desktop app or the Chrome toolbar. Both use the same local Rust engine and work with authorized Codex and Antigravity CLI profiles.
+**See your Codex and Antigravity CLI accounts in one place.** Compare remaining usage and reset times, then switch profiles from the desktop app or Chrome. Both editions use the same local Rust engine.
 
 **Save your work first.** Switching a running Codex Desktop closes and reopens it. Active tasks can stop. Refreshing usage leaves Codex open.
 
@@ -11,12 +11,9 @@
 
 ## Downloads
 
-| Platform | Desktop | Chrome | Checksums |
-| --- | --- | --- | --- |
-| Windows x64 | [Standalone app](https://github.com/choprasaksham2007-a11y/account-switch/releases/download/v0.4.0/Account-Switch-Desktop-Windows-x64.zip) | [Extension and Rust connector](https://github.com/choprasaksham2007-a11y/account-switch/releases/download/v0.4.0/Account-Switch-Chrome-Windows-x64.zip) | [SHA-256](https://github.com/choprasaksham2007-a11y/account-switch/releases/download/v0.4.0/SHA256SUMS.txt) |
-| macOS 14+, Apple silicon and Intel | [Desktop preview](https://github.com/choprasaksham2007-a11y/account-switch/releases/download/v0.4.0/Account-Switch-Desktop-macOS-universal.zip) | [Chrome preview](https://github.com/choprasaksham2007-a11y/account-switch/releases/download/v0.4.0/Account-Switch-Chrome-macOS-universal.zip) | [SHA-256](https://github.com/choprasaksham2007-a11y/account-switch/releases/download/v0.4.0/SHA256SUMS-macOS.txt) |
+[Download the latest published version and checksums](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/latest). The current public download is for Windows x64. The macOS preview and the newer Windows build are being tested. The screenshots and notes below describe the development version.
 
-The Windows builds are unsigned. The Mac previews are ad hoc signed and lack Apple notarization. Check the hashes and use software you trust. Keep your OS security protections enabled. The Chrome extension is currently distributed unpacked through GitHub. [Release notes](https://github.com/choprasaksham2007-a11y/account-switch/releases/tag/v0.4.0) · [Build from source](docs/RELEASE.md) · [Privacy](store/PRIVACY.md)
+The Windows builds are unsigned. The Chrome extension is distributed unpacked through GitHub and requires a local connector. [Build from source](docs/RELEASE.md) · [Privacy](store/PRIVACY.md)
 
 ## What’s new in 0.4.0
 
@@ -49,7 +46,7 @@ Use one manager at a time. For Codex, use a supported file-backed ChatGPT sign-i
 ### Chrome on Windows
 
 1. Extract the Chrome ZIP. Open `chrome://extensions` in Chrome 120 or later, turn on **Developer mode**, select **Load unpacked** and choose the **extension** subfolder containing `manifest.json`.
-2. Open **Account-Switch-Setup.exe** once, or click **Connect Codex** to request the [same setup file](https://github.com/choprasaksham2007-a11y/account-switch/releases/download/v0.4.0/Account-Switch-Setup.exe) from GitHub. Verify the file and approve installation yourself. Chrome cannot install the native connector silently.
+2. Open **Account-Switch-Setup.exe** once, or click **Connect Codex** to request the matching setup file from GitHub. Verify the file and approve installation yourself. Chrome cannot install the native connector silently.
 3. Pin **Account Switch** in Chrome. Choose **Check connection** if prompted. The unpacked extension ID is `jkdfnpbkfdcmohlndmmjalfaoablnfbn`. Keep the extension folder in place.
 
 ### macOS preview
@@ -88,7 +85,7 @@ On Windows the picture inside Codex is a separate click-through overlay. Account
 - **Backups** — An export replaces `backups\Account-Switch.asbackup` in the data folder. Restore into an empty manager and register the current login again afterward. Keep backups and diagnostic reports private.
 - **Removal** — To clear the manager first, choose **Settings → Security & backups → Erase local profiles**. Your active provider login and exported backup remain. Close and remove the desktop folder, or remove the Chrome extension and run `.\Account-Switch-Setup.exe --uninstall`. Removing an edition by itself preserves the data folder.
 
-[Privacy and retention](store/PRIVACY.md) · [Verification](docs/TESTING.md) · [Architecture and features](docs/FEATURES.md) · [Build and release](docs/RELEASE.md) · [Report a problem](https://github.com/choprasaksham2007-a11y/account-switch/issues)
+[Privacy and retention](store/PRIVACY.md) · [Verification](docs/TESTING.md) · [Architecture and features](docs/FEATURES.md) · [Build and release](docs/RELEASE.md) · [Report a problem](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/issues)
 
 Please use fictional data in public issues. Never post login files, personal screenshots, PINs, backups or tokens.
 

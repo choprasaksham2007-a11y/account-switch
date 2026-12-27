@@ -53,4 +53,4 @@ The Codex home folder and Antigravity CLI credential location or OS keyring rema
 
 ## Contact
 
-For this GitHub release, use [GitHub Issues](https://github.com/choprasaksham2007-a11y/account-switch/issues) for general questions. The issues are public. Never include login files, passwords, backup passphrases, PINs, tokens or personal screenshots.
+For this GitHub release, use [GitHub Issues](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/issues) for general questions. The issues are public. Never include login files, passwords, backup passphrases, PINs, tokens or personal screenshots.

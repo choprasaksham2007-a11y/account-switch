@@ -63,7 +63,7 @@ async function download(){
     const platform=await chrome.runtime.getPlatformInfo();
     if(platform.os==='mac'){
         // Never offer a Windows executable on macOS. The Mac setup is in the Mac Chrome archive.
-        if(installer!=='https://github.com/choprasaksham2007-a11y/account-switch/releases/download/v'+expectedConnector+'/Account-Switch-Setup.exe'){
+        if(installer!=='https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v'+expectedConnector+'/Account-Switch-Setup.exe'){
             return failure('Open Account Switch Setup.app in the Mac package, then check the connection.',true);
         }
         const url=installer.replace(/Account-Switch-Setup\.exe$/,'Account-Switch-Chrome-macOS-universal.zip');

@@ -10,7 +10,7 @@ from zipfile import ZipFile
 
 from package import ROOT, CONNECTOR, MANIFEST, EXE, DEV_ID, VERSION, archive, binary, extension, sha, source
 
-REPOSITORY = "https://github.com/choprasaksham2007-a11y/account-switch"
+REPOSITORY = "https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher"
 DESKTOP = "Account-Switch-Desktop.exe"
 DLL = "WebView2Loader.dll"
 # Microsoft.Web.WebView2 1.0.3800.47, build/native/x64/WebView2Loader.dll.

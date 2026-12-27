@@ -19,7 +19,7 @@ cargo test --manifest-path connector/Cargo.toml --locked --features desktop five
 
 ## GitHub Actions
 
-[Mac tests](https://github.com/choprasaksham2007-a11y/account-switch/actions/workflows/mac-tests.yml) covers macOS. [Windows tests](https://github.com/choprasaksham2007-a11y/account-switch/actions/workflows/windows-tests.yml) runs on pushes to `main`, pull requests targeting `main` and manual requests from the Actions tab. Every job uses a new GitHub-hosted Windows VM. The workflow reads the repository and has no release, store, signing or account credentials.
+[Mac tests](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/mac-tests.yml) covers macOS. [Windows tests](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/windows-tests.yml) runs on pushes to `main`, pull requests targeting `main` and manual requests from the Actions tab. Every job uses a new GitHub-hosted Windows VM. The workflow reads the repository and has no release, store, signing or account credentials.
 
 | Job | What runs |
 | --- | --- |
