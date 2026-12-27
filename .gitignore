@@ -1,0 +1,13 @@
+/dist/
+/build/
+/connector/target/
+__pycache__/
+*.pyc
+*.pem
+*.pfx
+*.exe
+*.zip
+*.crx
+auth.json
+.env
+.DS_Store

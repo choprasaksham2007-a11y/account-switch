@@ -1,0 +1,25 @@
+1 ICON "icon.ico"
+1 VERSIONINFO
+ FILEVERSION 0,2,1,0
+ PRODUCTVERSION 0,2,1,0
+ FILEOS 0x40004L
+ FILETYPE 1
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "040904B0"
+  BEGIN
+   VALUE "CompanyName", "Account Switch project\0"
+   VALUE "FileDescription", "Account Switch setup and local Chrome connector\0"
+   VALUE "FileVersion", "0.2.1\0"
+   VALUE "InternalName", "account-switch\0"
+   VALUE "OriginalFilename", "account-switch.exe\0"
+   VALUE "ProductName", "Account Switch\0"
+   VALUE "ProductVersion", "0.2.1\0"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+   VALUE "Translation", 0x409, 1200
+ END
+END

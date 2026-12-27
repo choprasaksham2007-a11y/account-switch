@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 352 154">
+  <defs>
+    <g id="card">
+      <rect x="1" y="4" width="113" height="72" rx="11" fill="#0a241f" opacity=".17"/>
+      <rect width="113" height="72" rx="11" fill="#fbfff9" fill-opacity=".96" stroke="#fff" stroke-width="1.1"/>
+      <circle cx="23" cy="24" r="13" fill="currentColor" fill-opacity=".16"/>
+      <circle cx="23" cy="21" r="4.2" fill="currentColor"/>
+      <path d="M15 31q2-6 8-6t8 6q-8 7-16 0" fill="currentColor"/>
+      <rect x="43" y="17" width="53" height="5" rx="2.5" fill="#194038"/>
+      <rect x="43" y="27" width="35" height="4" rx="2" fill="#9aafa5"/>
+      <rect x="12" y="48" width="89" height="4" rx="2" fill="#d9e5dd"/>
+      <rect x="12" y="57" width="89" height="4" rx="2" fill="#d9e5dd"/>
+    </g>
+  </defs>
+  <g transform="translate(40 45) rotate(-8 56 36)">
+    <use href="#card" color="#7a579c"/>
+    <path d="M14 50h45m-45 9h62" stroke="#856ca7" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(199 37) rotate(7 56 36)">
+    <use href="#card" color="#0d765b"/>
+    <path d="M14 50h75m-75 9h51" stroke="#137153" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(147 48) scale(.45)">
+    <rect x="2" y="2" width="124" height="124" rx="34" fill="#113e35" stroke="#d8f9e8" stroke-width="4"/>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="12">
+      <path d="M26 68Q26 44 52 44H97M79 26L97 44 79 62" stroke="#b1f7cc"/>
+      <path d="M102 60Q102 84 76 84H31M49 102L31 84 49 66" stroke="#f8fcf5"/>
+    </g>
+  </g>
+</svg>

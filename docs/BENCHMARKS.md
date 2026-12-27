@@ -1,0 +1,65 @@
+# Windows discovery and local switch benchmarks
+
+## 0.2.0 private release tests
+
+Windows x64 with the Store version of Codex installed. The discovery figures below come from nine alternating pairs. The transaction figure is a separate optimized Rust test with fictional accounts.
+
+| Operation | Samples | Min ms | Median ms | Max ms |
+| --- | ---: | ---: | ---: | ---: |
+| Upstream PowerShell discovery command | 9 | 859.783 | 898.605 | 960.455 |
+| Full Rust `--check` process | 9 | 31.388 | 33.197 | 40.121 |
+| First native lookup in a new process | 9 | 5.217 | 6.342 | 7.176 |
+| Median of seven native lookups | 9 | 0.536 | 0.837 | 1.005 |
+| Synthetic login change | 31 | 8.680 | 9.529 | 10.691 |
+
+The following measurements cover the 50% wallpaper revision on the same Windows computer. Each set of synthetic switches used 31 measured samples with temporary files. The two runs are reported separately to show variability.
+
+| Operation | Samples | Min ms | Median ms | Max ms |
+| --- | ---: | ---: | ---: | ---: |
+| Upstream PowerShell discovery command | 9 | 639.625 | 652.900 | 714.051 |
+| Full Rust `--check` process | 9 | 22.778 | 26.195 | 28.202 |
+| First native lookup in a new process | 9 | 4.013 | 4.571 | 5.026 |
+| Median of seven native lookups | 9 | 0.399 | 0.611 | 0.692 |
+| Synthetic login change, run 1 | 31 | 12.241 | 15.788 | 44.070 |
+| Synthetic login change, run 2 | 31 | 18.558 | 19.980 | 22.016 |
+
+The local transaction test does not exercise profile enrichment, optional DPAPI operations, color matching, usage history, browser messaging or restarting Desktop. The foreground check and wallpaper rendering run on a separate native port. There is no end-to-end live switch timing for version 0.2.0. The automatic preview uses five bundled scenes and has no account-change capability.
+
+## 0.1.2 live switch
+
+One confirmed switch from the Chrome extension on Windows x64 took **2.143 seconds** in the connector. This includes closing the running Codex Desktop, activating the selected login and detecting the replacement Desktop process. A subsequent live usage check confirmed the new login. Timing excludes Chrome messaging, the usage check and the wait for the new window to become interactive. A single sample cannot establish average performance or a speed advantage over the original app.
+
+## 0.1.0 component measurements
+
+Account Switch 0.1.0, Windows x64 build 26300, Microsoft Store Codex Desktop installed, Rust 1.101.0 GNU release build. All measurements are in milliseconds on a single machine.
+
+| Operation | Samples | Min | Median | Max |
+| --- | ---: | ---: | ---: | ---: |
+| Upstream PowerShell discovery process | 9 | 999.241 | 1036.969 | 1172.051 |
+| Full Rust `--check` process | 9 | 33.950 | 39.432 | 43.924 |
+| First native lookup per Rust process | 9 | 7.211 | 10.079 | 11.368 |
+| Median of seven native lookups per Rust process | 9 | 0.705 | 0.990 | 1.155 |
+| Synthetic local switch transaction | 31 | 15.306 | 18.402 | 23.145 |
+
+## What the results cover
+
+The discovery test runs the [upstream C# controller’s PowerShell command](https://github.com/liuzhao1225/codex-account-switcher/blob/129fc96f546a2d85af5e940a6bef1b68616e365e/windows/CodexAccountSwitcher.Core/DesktopController.cs#L27-L53) and the Rust connector’s `--check` command as child processes. Timing starts before launch and ends after process exit and output capture. Validation and JSON decoding happen after timing. One warm-up pair is discarded. The next nine pairs alternate execution order.
+
+PowerShell checks the package manifest and reports the executable and app ID. The full connector command performs seven native lookups and checks CLI availability. The two inner rows summarize the first lookup and the seven-lookup median reported by each new connector. Windows file and package caches remain enabled. Neither command reads a login or starts Codex.
+
+The local switch test alternates between two small synthetic profiles in a temporary directory. It runs real validation, file locks, atomic replacement and read-back. The previous snapshot already matches the live fixture. It simulates Desktop shutdown, relaunch and the profile index commit. Two warm-ups are excluded.
+
+These component measurements exclude Chrome messaging, the full upstream application, user confirmation, network validation, token renewal and real Desktop startup. Discovery timing alone cannot predict how soon a user can resume work.
+
+## Reproduce
+
+With the Microsoft Store desktop app installed, run from the Account Switch source directory in PowerShell. Use a release build from this source tree.
+
+```powershell
+Set-Location connector
+cargo build --release --locked
+python ../tests/discovery.py
+cargo test --release --locked codex::tests::benchmark_local_switch -- --exact --ignored --nocapture
+```
+
+Python 3 uses the standard library. If the build uses a non-default target directory, set `CARGO_TARGET_DIR` or pass `--connector` with the path of your trusted release executable.

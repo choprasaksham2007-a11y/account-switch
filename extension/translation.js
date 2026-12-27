@@ -1,0 +1,317 @@
+// Spanish and Hindi additions to the original English, Italian and Chinese catalog.
+// Each row has a stable key. The standalone preview and extension share this data.
+export const moreLanguages = Object.fromEntries((
+`
+switched|Cuenta cambiada|खाता बदल गया
+privateSetup|Versión privada. Abre el instalador incluido o ejecuta Start download preview.cmd antes de conectar.|निजी संस्करण। दिया गया सेटअप खोलें या कनेक्ट करने से पहले Start download preview.cmd चलाएँ।
+localHint|Comprueba la descarga con el SHA-256 de START HERE.txt antes de abrirla. Usa el instalador incluido si no funciona la vista previa.|खोलने से पहले START HERE.txt में SHA-256 से मिलाएँ। प्रीव्यू बंद हो तो साथ आया सेटअप खोलें।
+permission|Permite las notificaciones de Chrome para recibir avisos de uso.|सीमा की सूचना के लिए Chrome में नोटिफ़िकेशन चालू करें।
+back|Volver|वापस
+cancel|Cancelar|रद्द करें
+save|Guardar|सहेजें
+close|Cerrar|बंद करें
+settings|Ajustes|सेटिंग्स
+refresh|Actualizar uso|उपयोग अपडेट करें
+connected|Conectado|कनेक्ट हुआ
+retry|Comprobar conexión|कनेक्शन जाँचें
+title|Todas tus cuentas a un clic.|अपने सभी खाते एक जगह।
+intro|Gestiona tus cuentas de Codex y Antigravity desde Chrome. Los datos de acceso se quedan en este equipo.|Chrome में Codex और Antigravity खाते सँभालें। साइन-इन की जानकारी इसी कंप्यूटर पर रहती है।
+setup|Conectar descarga un instalador para Windows. Ábrelo una vez para vincular Chrome con el conector local.|कनेक्ट करने पर Windows सेटअप डाउनलोड होगा। Chrome को लोकल कनेक्टर से जोड़ने के लिए इसे एक बार खोलें।
+connect|Conectar Codex|Codex से जोड़ें
+demo|Demo|डेमो
+tryDemo|Probar demo|डेमो आज़माएँ
+exitDemo|Salir de la demo|डेमो से बाहर
+fake|Solo demo. Los cambios en los perfiles de ejemplo duran hasta que salgas.|सिर्फ़ डेमो। बाहर निकलने तक बदलाव नमूना खातों पर रहेंगे।
+setupTitle|Finalizar conexión|कनेक्शन पूरा करें
+setupHint|Abre el instalador desde las descargas de Chrome. Vuelve y comprueba la conexión al terminar.|Chrome के डाउनलोड से सेटअप खोलें। पूरा होने पर यहाँ कनेक्शन जाँचें।
+redownload|Volver a descargar|दोबारा डाउनलोड करें
+offline|Abre la extensión de Chrome instalada para conectar.|कनेक्ट करने के लिए इंस्टॉल किया हुआ Chrome एक्सटेंशन खोलें।
+welcome|Añade tu primera cuenta|पहला खाता जोड़ें
+welcomeHint|Guarda la sesión actual o inicia sesión en otra cuenta.|मौजूदा साइन-इन सहेजें या दूसरे खाते में साइन इन करें।
+add|Añadir cuenta|खाता जोड़ें
+addDemo|Añadir ejemplo|नमूना जोड़ें
+provider|Servicio|सेवा
+register|Guardar sesión actual|मौजूदा साइन-इन सहेजें
+signIn|Iniciar sesión en el navegador|ब्राउज़र में साइन इन
+signInHint|Abre la página oficial y guarda otra sesión sin cambiar de cuenta.|बिना खाता बदले आधिकारिक पेज पर साइन इन करें और दूसरा खाता सहेजें।
+registerHint|Guarda en este equipo una copia de la sesión que ya usas.|अभी जिस खाते का उपयोग कर रहे हैं उसकी लॉगिन कॉपी यहाँ रखें।
+consent|Account Switch guarda la sesión en este equipo para cambiar de cuenta. Guarda solo las cuentas que tienes permiso para usar.|Account Switch इस कंप्यूटर पर साइन-इन सहेजता है। सिर्फ़ वही खाते सहेजें जिन्हें इस्तेमाल करने की अनुमति है।
+pending|Termina de iniciar sesión|साइन इन पूरा करें
+pendingHint|Completa el proceso en el navegador o cancélalo aquí.|ब्राउज़र में साइन इन करें या यहाँ रद्द करें।
+addAnother|Añadir otra cuenta|दूसरा खाता जोड़ें
+previous|Volver a la anterior|पिछला खाता
+accounts|Cuentas|खाते
+account|Detalles de la cuenta|खाते की जानकारी
+active|Activa|सक्रिय
+manage|Gestionar|प्रबंधन
+manageTitle|Gestionar cuentas|खाते सँभालें
+manageHint|Arrastra para reordenar por servicio. Selecciona un perfil para editarlo.|एक सेवा के भीतर क्रम बदलने के लिए खींचें। बदलाव के लिए प्रोफ़ाइल चुनें।
+drag|Arrastrar para reordenar|क्रम बदलने के लिए खींचें
+up|Subir|ऊपर
+down|Bajar|नीचे
+pin|Fijar cuenta|खाता पिन करें
+unpin|Desfijar cuenta|पिन हटाएँ
+note|Nota de la cuenta|खाते का नोट
+noteHint|Nombre opcional, por ejemplo Trabajo|वैकल्पिक नाम, जैसे काम
+search|Buscar cuentas|खाते खोजें
+noMatch|No se encontraron cuentas|कोई खाता नहीं मिला
+clearSearch|Borrar búsqueda|खोज साफ़ करें
+remaining|Restante|शेष
+remaining5|Quedan 5 h|5 घं. शेष
+remaining7|Quedan 7 d|7 दिन शेष
+remaining30|Quedan 30 d|30 दिन शेष
+verifyLive|Verificar el uso real después del cambio|बदलने के बाद ताज़ा उपयोग जाँचें
+usageVerified|Codex confirmó la nueva sesión y devolvió datos actuales.|Codex ने नया लॉगिन और ताज़ा उपयोग सत्यापित किया।
+usageUnverified|La sesión cambió. No se pudo verificar el uso. Revisa los detalles de la cuenta.|खाता बदला गया। ताज़ा उपयोग सत्यापित नहीं हुआ। खाते की जानकारी देखें।
+verifySaveFailed|No se pudo guardar la verificación.|सत्यापन का नतीजा नहीं सहेजा जा सका।
+available|Disponible|उपलब्ध
+resets|Reinicio|रीसेट
+credits|Créditos|क्रेडिट
+resetCount|Reinicios|रीसेट शेष
+plan|Plan|प्लान
+valid|Válida hasta|मान्यता
+asOfLogin|Información del último inicio de sesión. Consulta los datos de facturación con el proveedor.|यह जानकारी पिछले साइन-इन की है। बिल की जानकारी सेवा प्रदाता से जाँचें।
+updated|Última comprobación|पिछली जाँच
+unavailable|Uso no disponible|उपयोग उपलब्ध नहीं
+stale|Actualizar|अपडेट करें
+remove|Eliminar cuenta|खाता हटाएँ
+removeHint|¿Eliminar el perfil guardado en este equipo? La cuenta en línea seguirá activa.|इस कंप्यूटर से सहेजी गई प्रोफ़ाइल हटाएँ? ऑनलाइन खाता चालू रहेगा।
+confirmRemove|Eliminar perfil|प्रोफ़ाइल हटाएँ
+switchTo|¿Cambiar a esta cuenta?|इस खाते पर जाएँ?
+switchAct|Cambiar cuenta|खाता बदलें
+restart|Codex puede cerrarse y abrirse de nuevo. Termina las tareas y guarda el trabajo antes de cambiar. Las nuevas sesiones de CLI usarán la cuenta seleccionada.|Codex बंद होकर दोबारा खुल सकता है। पहले काम पूरा करके सहेजें। नए CLI सत्र चुना हुआ खाता इस्तेमाल करेंगे।
+force|Permitir cierre forzado si hace falta|ज़रूरत पर बलपूर्वक बंद करने दें
+forceWarn|Forzar el cierre de Codex interrumpe las tareas y puede causar pérdida de cambios.|बलपूर्वक बंद करने से टास्क रुकेंगे और बिना सहेजा काम खो सकता है।
+agSwitch|Actualiza la sesión local de Antigravity para nuevas sesiones de CLI. Codex seguirá abierto.|आगे के CLI सत्रों के लिए Antigravity का लॉगिन बदलें। Codex खुला रहेगा।
+theme|Apariencia|थीम
+display|Pantalla|डिस्प्ले
+language|Idioma|भाषा
+light|Clara|लाइट
+dark|Oscura|डार्क
+system|Sistema|सिस्टम
+rows|Cuentas por página|हर पेज पर खाते
+previousPage|Página anterior|पिछला पेज
+nextPage|Página siguiente|अगला पेज
+checked|Suscripción comprobada|सदस्यता जाँची गई
+showFive|Mostrar uso de 5 horas|5 घंटे का उपयोग दिखाएँ
+badge|Mostrar porcentaje en el icono|आइकन पर प्रतिशत
+window|Periodo del icono y alertas|बैज और अलर्ट अवधि
+five|5 horas|5 घंटे
+weekly|7 días|7 दिन
+fallback|Si falta el periodo elegido se usa uno disponible, incluidos los planes de 30 días.|चुनी अवधि न मिले तो 30 दिन समेत दूसरी उपलब्ध अवधि दिखती है।
+monitor|Actualizar en segundo plano|बैकग्राउंड अपडेट
+monitorConsent|La actualización automática está activa por defecto. Consulta el uso de cada cuenta guardada con su proveedor. Puedes desactivarla en Ajustes.|डिफ़ॉल्ट रूप से बैकग्राउंड में सभी सहेजे खातों का उपयोग जाँचा जाता है। इसे सेटिंग्स में बंद कर सकते हैं।
+monitorHint|Deja Chrome abierto y el equipo activo para las comprobaciones automáticas.|अपने आप जाँच के लिए Chrome खुला और कंप्यूटर चालू रखें।
+low|Aviso de cuota baja|कम कोटे का अलर्ट
+off|No|बंद
+automation|Automatización|ऑटोमेशन
+autoReset|Usar reinicios por caducar|समाप्त हो रहे रीसेट इस्तेमाल करें
+spend|¿Permitir el gasto automático?|अपने आप क्रेडिट खर्च करने दें?
+spendHint|Al cumplir los requisitos se gastarán créditos de reinicio próximos a caducar en las cuentas de Codex guardadas. No se pueden recuperar.|उपलब्ध सहेजे गए Codex खातों पर योग्य रीसेट क्रेडिट समाप्ति से पहले अपने आप खर्च होंगे। ये वापस नहीं मिलते।
+spendIntro|Gasta automáticamente créditos de reinicio de Codex antes de que caduquen.|समाप्त होने से पहले सहेजे गए रीसेट क्रेडिट अपने आप खर्च होंगे।
+enable|Permitir uso automático|अपने आप इस्तेमाल करने दें
+log|Actividad|गतिविधि
+emptyLog|Sin actividad|कोई गतिविधि नहीं
+version|Extensión|एक्सटेंशन
+connector|Conector local|लोकल कनेक्टर
+updates|Buscar actualizaciones automáticamente|अपडेट अपने आप जाँचें
+update|Buscar actualizaciones|अपडेट जाँचें
+updateAvailable|Actualizar el conector|कनेक्टर अपडेट करें
+updateNote|Chrome actualiza la extensión. Ejecuta el instalador para actualizar el conector.|Chrome एक्सटेंशन अपडेट करता है। कनेक्टर अपडेट करने के लिए सेटअप चलाएँ।
+failed|Algo salió mal. Vuelve a intentarlo.|कुछ गड़बड़ हुई। दोबारा कोशिश करें।
+retryStatus|Volver a cargar|फिर लोड करें
+loading|En curso…|जारी है…
+switching|Cambiando cuenta…|खाता बदल रहा है…
+notice|Revisar reinicios|रीसेट विवरण देखें
+local|Perfiles locales|लोकल प्रोफ़ाइल
+limit|0 desactiva los avisos. El umbral va del 1 al 99%.|0 से बंद, 1–99% से अलर्ट।
+actionOnly|Solo vista previa|सिर्फ़ प्रीव्यू
+`).trim().split('\n').map(line=>{const [key,...values]=line.split('|');return [key,values];}));
+export const appLabels = Object.fromEntries((
+`
+dashboard|Dashboard|Pannello|仪表盘|Panel|डैशबोर्ड
+openDashboard|Open dashboard|Apri pannello|打开仪表盘|Abrir panel|डैशबोर्ड खोलें
+sidePanel|Open side panel|Apri pannello laterale|打开侧边栏|Abrir panel lateral|साइड पैनल खोलें
+switchPreferences|Switch preferences|Preferenze di cambio|切换偏好|Preferencias de cambio|बदलने की प्राथमिकताएँ
+switchHint|For confirmed Codex switches in this browser. The countdown works in the dashboard only.|Per i cambi di Codex confermati in questo browser. Il conto alla rovescia è disponibile solo nella dashboard.|仅适用于在此浏览器中确认的 Codex 切换。倒计时只在仪表盘中可用。|Para cambios de Codex confirmados en este navegador. La cuenta atrás solo funciona en el panel principal.|इस ब्राउज़र में पुष्टि के बाद होने वाले Codex बदलावों के लिए। उलटी गिनती सिर्फ़ डैशबोर्ड पर चलती है।
+switchPreferenceError|Couldn’t save this preference in Chrome.|Impossibile salvare la preferenza in Chrome.|无法在 Chrome 中保存此偏好。|No se pudo guardar esta preferencia en Chrome.|Chrome में यह प्राथमिकता सहेजी नहीं जा सकी।
+discardDraft|Discard unsaved changes before leaving this page?|Vuoi eliminare le modifiche non salvate prima di uscire?|离开此页面并放弃未保存的更改？|¿Descartar los cambios sin guardar antes de salir de esta página?|पेज छोड़ने से पहले बिना सहेजे बदलाव हटाएँ?
+discard|Discard changes|Ignora modifiche|放弃更改|Descartar cambios|बदलाव हटाएँ
+short5|5h|5h|5 小时|5h|5 घं॰
+short7|7d|7g|7 天|7d|7 दिन
+short30|30d|30g|30 天|30d|30 दिन
+shortSearch|Search|Cerca|搜索|Buscar|खोजें
+shortPrevious|Switch back|Torna|切回|Volver|पिछला खाता
+insights|Usage|Utilizzo|用量|Uso|उपयोग
+analytics|Usage history|Cronologia utilizzo|用量历史|Historial de uso|उपयोग का इतिहास
+overview|Overview|Panoramica|概览|Resumen|सारांश
+smart|Smart Switch|Cambio smart|智能切换|Cambio inteligente|स्मार्ट स्विच
+smartHelp|Ranks available Codex accounts by their remaining limits. Refresh first if usage has changed.|Ordina gli account Codex per quote residue. Aggiorna se i consumi sono cambiati.|按剩余额度对可用的 Codex 账号排序。用量变化后请先刷新。|Ordena las cuentas de Codex por cuota disponible. Actualiza si ha cambiado el uso.|बचे हुए कोटे के आधार पर Codex खाते दिखते हैं। उपयोग बदला हो तो पहले अपडेट करें।
+best|Best available|Migliore disponibile|推荐账号|Mejor opción|सर्वोत्तम उपलब्ध
+noBest|No other Codex account has fresh, available usage. Refresh or add an account.|Nessun altro account Codex ha quote disponibili aggiornate. Aggiorna o aggiungi un account.|暂无额度可用且数据最新的其他 Codex 账号。请刷新或添加账号。|No hay otra cuenta de Codex con cuota actualizada disponible. Actualiza o añade una cuenta.|दूसरे Codex खाते का ताज़ा और उपलब्ध कोटा नहीं मिला। अपडेट करें या खाता जोड़ें।
+pick|Switch to|Passa a|切换至|Cambiar a|इस पर जाएँ
+ranking|Available accounts|Account disponibili|可用账号|Cuentas disponibles|उपलब्ध खाते
+health|Account status|Stato account|账号状态|Estado de cuenta|खाते की स्थिति
+ready|Ready|Pronto|可用|Lista|तैयार
+expired|Expired|Scaduto|已过期|Caducada|समाप्त
+exhausted|Limit reached|Limite raggiunto|已达上限|Límite alcanzado|सीमा पूरी
+error|Check sign-in|Verifica accesso|检查登录|Revisa el acceso|लॉगिन जाँचें
+unknown|Not checked|Non verificato|未检查|Sin comprobar|जाँचा नहीं गया
+duplicate|Other profiles share this email. Check the workspace and give each profile a distinct name.|Altri profili hanno questa email. Verifica l’area di lavoro e usa nomi distinti.|其他账号使用相同邮箱。请检查工作区并分别命名。|Hay otros perfiles con el mismo correo. Comprueba los espacios y pon nombres distintos.|इस ईमेल की दूसरी प्रोफ़ाइल है। कार्यक्षेत्र जाँचें और अलग नाम रखें।
+relogin|Check this login in Codex or add it again through browser sign-in.|Verifica l’accesso in Codex o aggiungilo di nuovo dal browser.|请在 Codex 检查登录，或在浏览器重新登录。|Verifica la sesión en Codex o vuelve a añadirla desde el navegador.|Codex में लॉगिन जाँचें या ब्राउज़र से दोबारा जोड़ें।
+launch|Launch Codex|Apri Codex|启动 Codex|Abrir Codex|Codex खोलें
+launchOn|Open Codex if closed|Apri Codex se chiuso|若已关闭则启动 Codex|Abrir Codex si está cerrado|Codex बंद हो तो खोलें
+savedAccounts|Saved accounts|Account salvati|已保存账号|Cuentas guardadas|सहेजे खाते
+masked|Profile|Profilo|账号|Perfil|प्रोफ़ाइल
+privacy|Hide personal details|Nascondi dati personali|隐藏个人信息|Ocultar datos personales|निजी जानकारी छिपाएँ
+privacyHint|Masks names, email addresses, photos and folders in this interface. It does not lock your profiles.|Nasconde nomi, email, foto e cartelle qui. Non blocca i profili.|隐藏此处的姓名、邮箱、照片和文件夹。不会锁定资料。|Oculta nombres, correos, fotos y carpetas en la interfaz. No bloquea tus perfiles.|यहाँ नाम, ईमेल, तस्वीरें और फ़ोल्डर छिपते हैं। प्रोफ़ाइल लॉक नहीं होती।
+showIdentity|Show personal details|Mostra dati personali|显示个人信息|Mostrar datos personales|निजी जानकारी दिखाएँ
+layout|Layout|Layout|布局|Diseño|लेआउट
+comfortable|Comfortable|Comodo|舒适|Cómodo|आरामदायक
+compact|Compact|Compatto|紧凑|Compacto|कॉम्पैक्ट
+glass|Transparency|Trasparenza|透明度|Transparencia|पारदर्शिता
+blur|Background blur|Sfocatura|背景模糊|Desenfoque|बैकग्राउंड ब्लर
+personalize|Personalize|Personalizza|个性化|Personalizar|रूप बदलें
+label|Display name|Nome visualizzato|显示名称|Nombre visible|दिखने वाला नाम
+folder|Folder|Cartella|文件夹|Carpeta|फ़ोल्डर
+folders|All folders|Tutte le cartelle|所有文件夹|Todas las carpetas|सभी फ़ोल्डर
+noFolder|Unfiled|Senza cartella|未分类|Sin carpeta|बिना फ़ोल्डर
+avatar|Profile photo|Foto profilo|头像|Foto de perfil|प्रोफ़ाइल फ़ोटो
+wallpaper|Wallpaper|Sfondo|壁纸|Fondo|वॉलपेपर
+upload|Upload|Carica|上传|Subir|अपलोड
+clear|Clear|Rimuovi|清除|Quitar|हटाएँ
+accent|Accent color|Colore principale|强调色|Color de acento|मुख्य रंग
+extract|Match image|Abbina all’immagine|取自图片|Usar color de imagen|तस्वीर का रंग
+contrastHint|High opacity can make text hard to read. Use the eye button to hide all pictures.|Con l’opacità alta il testo può essere difficile da leggere. Usa l’occhio per nascondere le immagini.|高不透明度可能影响阅读。点击眼睛图标可隐藏所有图片。|La opacidad alta dificulta la lectura. Pulsa el ojo para ocultar las imágenes.|ज़्यादा अपारदर्शिता से पढ़ना मुश्किल हो सकता है। सभी तस्वीरें छिपाने के लिए आँख का बटन दबाएँ।
+delaySwitch|Give me 10 seconds to cancel|Dammi 10 secondi per annullare|留出 10 秒以便取消|Dame 10 segundos para cancelar|रद्द करने के लिए 10 सेकंड दें
+intensity|Opacity|Opacità|不透明度|Opacidad|अपारदर्शिता
+overlay|Show image over Codex|Mostra immagine su Codex|在 Codex 窗口叠加图片|Mostrar imagen sobre Codex|Codex पर तस्वीर दिखाएँ
+overlayHint|On Windows the image covers visible parts of Codex, even behind other apps. Clicks pass through. Lower the opacity to keep text clear.|Su Windows l’immagine copre le parti visibili di Codex anche dietro altre app. I clic passano attraverso l’immagine. Riduci l’opacità per leggere meglio.|在 Windows 上，即使其他应用位于前台，图片仍覆盖 Codex 的可见区域。点击可穿透。请调低不透明度以保持文字清晰。|En Windows la imagen cubre las partes visibles de Codex incluso detrás de otras aplicaciones. Los clics pasan a través de la imagen. Baja la opacidad para leer mejor.|Windows पर तस्वीर Codex के दिखने वाले हिस्से पर रहती है, भले ही दूसरी ऐप सामने हो। क्लिक सामान्य रूप से काम करते हैं। साफ़ पढ़ने के लिए अपारदर्शिता घटाएँ।
+matchTheme|Match Codex colors|Abbina colori Codex|匹配 Codex 配色|Adaptar colores de Codex|Codex के रंग मिलाएँ
+matchHint|Applies native colors when you next switch to this account. Saving the style keeps your current login.|Applica i colori nativi al prossimo passaggio a questo account. Il salvataggio mantiene l’accesso attuale.|下次切换至此账号时应用原生配色。保存外观不会更改登录。|Aplica colores nativos al volver a esta cuenta. Guardar mantiene tu sesión actual.|अगली बार इस खाते पर आने पर रंग लागू होंगे। सहेजने से लॉगिन नहीं बदलेगा।
+preview|Codex preview|Anteprima Codex|Codex 预览|Vista previa de Codex|Codex प्रीव्यू
+previewLine|What are we building today?|Cosa creiamo oggi?|今天想做什么？|¿Qué creamos hoy?|आज क्या बनाएँ?
+sample|Sample|Esempio|示例|Ejemplo|नमूना
+grove|Grove|Bosco|雾林|Bosque|वन
+aurora|Aurora|Aurora|极光|Aurora|ध्रुव ज्योति
+summit|Summit|Vetta|山峰|Cumbre|शिखर
+tide|Tide|Marea|海潮|Marea|लहर
+dune|Dune|Duna|沙丘|Duna|टीला
+photoHelp|Choose a JPEG, PNG or WebP up to 16 MB. Images are resized on this device.|Scegli JPEG, PNG o WebP fino a 16 MB. Le immagini vengono ridimensionate qui.|选择 16 MB 以内的 JPEG、PNG 或 WebP。图片仅在本机缩放。|Elige JPEG, PNG o WebP de hasta 16 MB. Se redimensiona en este equipo.|16 MB तक JPEG, PNG या WebP चुनें। आकार इसी डिवाइस पर बदलता है।
+badPhoto|Couldn’t read this image. Try a smaller JPEG, PNG or WebP.|Impossibile leggere l’immagine. Prova JPEG, PNG o WebP più piccolo.|图片无法读取，请换用较小的 JPEG、PNG 或 WebP。|No se pudo leer la imagen. Prueba un JPEG, PNG o WebP más pequeño.|तस्वीर नहीं खुली। छोटी JPEG, PNG या WebP आज़माएँ।
+saved|Saved|Salvato|已保存|Guardado|सहेजा गया
+slot|Shortcut slot|Scorciatoia|快捷键位|Atajo|शॉर्टकट
+shortcuts|Keyboard shortcuts|Scorciatoie da tastiera|键盘快捷键|Atajos de teclado|कीबोर्ड शॉर्टकट
+shortcutHint|Assign a number in Personalize, then bind its key in Chrome. Select Global there to use it outside Chrome.|Assegna un numero in Personalizza, poi un tasto in Chrome. Seleziona Globale per usarlo fuori da Chrome.|在个性化中分配编号，再在 Chrome 里绑定快捷键。选择全局可在 Chrome 外使用。|Asigna un número en Personalizar y elige su tecla en Chrome. Usa Global para usarlo fuera de Chrome.|रूप बदलें में नंबर चुनें। Chrome में उसकी कुंजी तय करें। Chrome के बाहर इस्तेमाल के लिए Global चुनें।
+shortcutMiss|No available profile for this shortcut.|Nessun profilo disponibile per questa scorciatoia.|此快捷键没有可用账号。|No hay un perfil disponible para este atajo.|इस शॉर्टकट के लिए कोई उपलब्ध प्रोफ़ाइल नहीं।
+quick|One-click switching|Cambio con un clic|一键切换|Cambio con un clic|एक क्लिक में बदलें
+quickWarn|Switch buttons and shortcuts can restart Codex immediately, interrupting work. Forced exit stays off.|Pulsanti e scorciatoie possono riavviare subito Codex e interrompere il lavoro. La chiusura forzata resta disattivata.|切换按钮或快捷键可立即重启 Codex 并中断工作。不会强制退出。|Los botones y atajos pueden reiniciar Codex al instante e interrumpir tareas. El cierre forzado seguirá desactivado.|बटन और शॉर्टकट Codex तुरंत रीस्टार्ट करके काम रोक सकते हैं। बलपूर्वक बंद करना बंद रहेगा।
+autoSwitch|Switch at zero quota|Cambia a quota esaurita|额度耗尽时切换|Cambiar al agotar cuota|कोटा शून्य होने पर बदलें
+autoWarn|A background check that finds an exhausted Codex account may switch to an available one and restart Codex. Tasks can stop. The connector won’t force a shutdown.|Se un controllo rileva quota esaurita può cambiare account e riavviare Codex. Le attività potrebbero interrompersi. Nessuna chiusura forzata.|后台检查发现 Codex 额度耗尽时，可能切换到可用账号并重启 Codex。任务可能中断，不会强制退出。|Si una comprobación detecta una cuenta de Codex sin cuota, puede cambiar a otra y reiniciar Codex. Las tareas pueden detenerse. No se fuerza el cierre.|बैकग्राउंड जाँच में Codex खाते का कोटा खत्म होने पर खाता बदल सकता है और Codex रीस्टार्ट हो सकता है। काम रुक सकता है। बलपूर्वक बंद नहीं होगा।
+turnOn|Enable|Attiva|启用|Activar|चालू करें
+desktop|Desktop|Desktop|桌面|Escritorio|डेस्कटॉप
+tray|System tray icon|Icona area di notifica|系统托盘图标|Icono de bandeja|ट्रे आइकन
+widget|Floating usage widget|Widget utilizzo|悬浮用量组件|Indicador flotante|फ़्लोटिंग उपयोग विजेट
+companionHint|The local Windows companion draws wallpapers and shows the tray icon or widget when enabled.|Il componente Windows gestisce sfondi, icona e widget quando sono attivi.|Windows 本机助手可按需显示壁纸、托盘图标和组件。|El asistente local de Windows dibuja fondos y muestra el icono o indicador cuando se activan.|Windows का स्थानीय सहायक वॉलपेपर, ट्रे आइकन और विजेट चालू होने पर दिखाता है।
+startCompanion|Start companion|Avvia assistente|启动助手|Iniciar asistente|सहायक शुरू करें
+stopCompanion|Stop companion|Ferma assistente|停止助手|Detener asistente|सहायक रोकें
+restoreProject|Open startup folder|Apri cartella di avvio|打开启动文件夹|Abrir carpeta de inicio|स्टार्टअप फ़ोल्डर खोलें
+project|Startup folder|Cartella di avvio|启动文件夹|Carpeta inicial|स्टार्टअप फ़ोल्डर
+chooseFolder|Choose startup folder|Scegli cartella di avvio|选择启动文件夹|Elegir carpeta inicial|स्टार्टअप फ़ोल्डर चुनें
+clearFolder|Clear folder|Rimuovi cartella|清除选择|Quitar carpeta|फ़ोल्डर हटाएँ
+projectHint|Choose a folder in each account’s details. On launch or switch, Codex opens a new chat there. Running tasks cannot resume this way.|Scegli una cartella nei dettagli dell’account. All’avvio o al cambio Codex vi apre una nuova chat. Le attività non riprendono.|在每个账号详情选择文件夹。启动或切换后，Codex 在该目录打开新对话，不会恢复运行中的任务。|Elige una carpeta en cada cuenta. Al abrir o cambiar, Codex crea un chat allí. Las tareas en curso no se reanudan.|खाते की जानकारी में फ़ोल्डर चुनें। खोलने या खाता बदलने पर उसमें नई चैट खुलेगी। चल रहे टास्क फिर शुरू नहीं होंगे।
+selectedFolder|Folder selected|Cartella selezionata|已选择文件夹|Carpeta seleccionada|फ़ोल्डर चुना गया
+windowsOnly|Available with the Windows connector|Disponibile con il connettore Windows|需要 Windows 连接器|Disponible con el conector de Windows|Windows कनेक्टर के साथ उपलब्ध
+autoUpdate|Verified downloads|Download verificati|已验证的下载|Descargas verificadas|सत्यापित डाउनलोड
+downloadPermission|Allow Chrome downloads for verified updates.|Consenti i download per gli aggiornamenti verificati.|请允许 Chrome 下载已验证的更新。|Permite descargas de Chrome para actualizaciones verificadas.|सत्यापित अपडेट के लिए Chrome डाउनलोड की अनुमति दें।
+downloadNote|Available on signed releases only. You still approve the Windows installer.|Solo per versioni firmate. Conferma comunque il programma di installazione.|仅限已签名的版本。运行安装程序仍需您确认。|Solo para versiones firmadas. Aún debes aprobar el instalador.|केवल हस्ताक्षरित संस्करणों पर। Windows इंस्टॉलर की पुष्टि आपको करनी होगी।
+
+thirty|30 days|30 giorni|30 天|30 días|30 दिन
+day|Day|Giorno|日|Día|दिन
+week|Week|Settimana|周|Semana|सप्ताह
+month|Month|Mese|月|Mes|महीना
+allUsage|Average remaining|Quota media residua|平均剩余额度|Promedio restante|औसत शेष
+meanHint|Each percentage averages the Codex profiles reporting that period. Their limits stay separate.|Ogni valore è la media dei profili Codex per il periodo. Le quote restano separate.|每个百分比为报告该周期的 Codex 账号平均值。各账号额度独立。|Cada porcentaje promedia los perfiles de Codex con datos en ese periodo. Las cuotas son independientes.|हर अवधि का औसत उसे दिखाने वाले Codex खातों से है। सीमाएँ अलग रहती हैं।
+ofProfiles|profiles|profili|个账号|perfiles|प्रोफ़ाइल
+timeline|Recent switches|Cambi recenti|最近切换|Cambios recientes|हाल के बदलाव
+noHistory|Refresh usage over time to see a trend.|Aggiorna le quote nel tempo per vedere l’andamento.|多次刷新用量后可查看趋势。|Actualiza el uso varias veces para ver una tendencia.|रुझान के लिए समय के साथ उपयोग अपडेट करें।
+noResets|No upcoming resets reported.|Nessun ripristino previsto.|暂无重置时间。|No hay reinicios previstos.|रीसेट की जानकारी नहीं।
+nextResets|Upcoming resets|Prossimi ripristini|即将重置|Próximos reinicios|आगामी रीसेट
+calendar|Reset calendar|Calendario dei ripristini|重置日历|Calendario de reinicios|रीसेट कैलेंडर
+upcoming|Upcoming|In arrivo|即将到来|Próximos|आगामी
+today|Today|Oggi|今天|Hoy|आज
+previousMonth|Previous month|Mese precedente|上个月|Mes anterior|पिछला महीना
+nextMonth|Next month|Mese successivo|下个月|Mes siguiente|अगला महीना
+noEvents|No resets on this date.|Nessun ripristino in questa data.|这一天没有重置。|No hay reinicios este día.|इस तारीख को कोई रीसेट नहीं।
+emptyTimeline|Your switches will appear here.|Vedrai qui i cambi di account.|切换记录将显示在此。|Los cambios aparecerán aquí.|खाता बदलने का इतिहास यहाँ दिखेगा।
+outlook|Time to limit|Tempo al limite|预计耗尽时间|Tiempo hasta el límite|सीमा तक समय
+estimate|Estimated at your recent pace. Usage and reset times can change.|Stima al ritmo recente. Uso e ripristini possono cambiare.|按近期速度估算。用量和重置时间可能变化。|Estimación según tu ritmo reciente. El uso y los reinicios pueden cambiar.|हाल की रफ़्तार से अनुमान। उपयोग और रीसेट समय बदल सकते हैं।
+learnMore|View details|Mostra dettagli|查看详情|Ver detalles|जानकारी देखें
+moreData|Waiting for comparable readings in this usage period.|In attesa di dati confrontabili nel periodo.|等待该周期内可比较的用量数据。|Esperando lecturas comparables en este periodo.|इस अवधि के तुलनीय आँकड़ों का इंतज़ार है।
+due|Check now|Verifica ora|立即检查|Comprobar|जाँचें
+latest|Latest|Ultimo|最新|Último|नवीनतम
+limitHistory|Remaining quota|Quota residua|剩余额度|Cuota restante|बचा कोटा
+range|Time range|Periodo|时间范围|Periodo|समयावधि
+details|Details|Dettagli|详情|Detalles|विवरण
+security|Security & backups|Sicurezza e backup|安全与备份|Seguridad y copias|सुरक्षा और बैकअप
+lock|Lock profiles|Blocca profili|锁定账号|Bloquear perfiles|प्रोफ़ाइल लॉक करें
+locked|Profiles locked|Profili bloccati|已锁定账号|Perfiles bloqueados|प्रोफ़ाइल लॉक हैं
+unlock|Unlock|Sblocca|解锁|Desbloquear|अनलॉक
+pinTitle|Account Switch PIN|PIN di Account Switch|Account Switch PIN|PIN de Account Switch|Account Switch पिन
+newPin|New PIN|Nuovo PIN|新 PIN|Nuevo PIN|नया पिन
+currentPin|Current PIN|PIN attuale|当前 PIN|PIN actual|मौजूदा पिन
+repeatPin|Repeat PIN|Ripeti PIN|重复 PIN|Repetir PIN|पिन दोहराएँ
+badPin|Use 6 to 12 digits.|Usa da 6 a 12 cifre.|请输入 6 至 12 位数字。|Usa de 6 a 12 dígitos.|6 से 12 अंक भरें।
+mismatch|The entries don’t match.|I valori non corrispondono.|两次输入不一致。|Los valores no coinciden.|दोनों मेल नहीं खाते।
+pinHint|Use 6 to 12 digits to lock Account Switch. This protects access here only. Keep a separate encrypted backup.|Usa da 6 a 12 cifre per bloccare solo Account Switch. Conserva un backup cifrato separato.|用 6 至 12 位数字锁定 Account Switch。仅保护此处的访问。请另存加密备份。|Usa de 6 a 12 dígitos para bloquear solo Account Switch. Conserva una copia cifrada aparte.|6 से 12 अंकों का पिन सिर्फ़ Account Switch पर लागू है। अलग एन्क्रिप्टेड बैकअप रखें।
+enablepin|Set a PIN|Crea PIN|设置 PIN|Crear PIN|पिन सेट करें
+changepin|Change PIN|Modifica PIN|更改 PIN|Cambiar PIN|पिन बदलें
+disablepin|Remove PIN|Rimuovi PIN|移除 PIN|Quitar PIN|पिन हटाएँ
+removePinHint|Removing your PIN also disables Windows Hello and automatic locking.|Rimuovere il PIN disattiva Windows Hello e blocco automatico.|移除 PIN 将同时停用 Windows Hello 和自动锁定。|Quitar el PIN también desactiva Windows Hello y el bloqueo automático.|पिन हटाने पर Windows Hello और ऑटो लॉक बंद होंगे।
+idle|Lock after inactivity|Blocco per inattività|空闲后锁定|Bloquear al estar inactivo|निष्क्रियता पर लॉक
+minutes|min|min|分钟|min|मिनट
+hello|Windows Hello|Windows Hello|Windows Hello|Windows Hello|Windows Hello
+helloUnlock|Use Windows Hello|Usa Windows Hello|使用 Windows Hello|Usar Windows Hello|Windows Hello इस्तेमाल करें
+helloHelp|Windows asks for a fingerprint, face or device PIN. Your Account Switch PIN remains available.|Windows richiede impronta, volto o PIN del dispositivo. Puoi ancora usare il PIN dell’app.|Windows 会要求指纹、面容或设备 PIN。仍可使用 Account Switch PIN。|Windows pide huella, cara o PIN del equipo. Mantienes tu PIN de Account Switch.|Windows फ़िंगरप्रिंट, चेहरा या डिवाइस पिन माँगता है। Account Switch का पिन भी काम करेगा।
+encrypt|Encrypt saved logins|Cifra accessi salvati|加密保存的登录|Cifrar sesiones guardadas|सहेजे लॉगिन एन्क्रिप्ट करें
+encrypted|Saved logins encrypted|Accessi salvati cifrati|登录已加密|Sesiones cifradas|लॉगिन एन्क्रिप्टेड हैं
+encryptHelp|Protects saved copies with Windows data protection for your Windows user. Your active Codex login stays in its own location. Encrypt before setting a PIN.|Cifra le copie per l’utente Windows. L’accesso attivo di Codex resta nella sua cartella. Occorre prima di impostare il PIN.|使用 Windows 数据保护加密当前用户的已保存副本。Codex 当前登录保留原处。请先加密再设置 PIN。|Protege copias guardadas para tu usuario de Windows. La sesión activa de Codex sigue en su carpeta. Cifra antes de establecer el PIN.|सहेजी कॉपियाँ इस Windows उपयोगकर्ता के लिए एन्क्रिप्ट होंगी। सक्रिय Codex लॉगिन अपनी जगह रहेगा। पिन से पहले एन्क्रिप्ट करें।
+localSecurity|Local protection|Protezione locale|本机保护|Protección local|स्थानीय सुरक्षा
+backup|Encrypted backup|Backup cifrato|加密备份|Copia cifrada|एन्क्रिप्टेड बैकअप
+export|Create backup|Crea backup|创建备份|Crear copia|बैकअप बनाएँ
+restore|Restore backup|Ripristina backup|恢复备份|Restaurar copia|बैकअप वापस लाएँ
+backupHint|Use 12 or more characters. Store this password separately. A new encrypted backup replaces the previous local backup.|Usa almeno 12 caratteri e conserva la password a parte. Un nuovo backup cifrato sostituisce quello locale precedente.|至少使用 12 个字符。请另存密码。新的加密备份会替换旧的本机备份。|Usa 12 caracteres o más y guarda la contraseña aparte. Una nueva copia cifrada sustituye a la anterior en este equipo.|कम से कम 12 अक्षर रखें। पासवर्ड अलग सँभालें। नया एन्क्रिप्टेड बैकअप पुरानी स्थानीय कॉपी की जगह लेगा।
+restoreHint|Restore only into an empty store. Afterwards save your current login again. Your active Codex login stays unchanged.|Ripristina solo in un archivio vuoto. Salva di nuovo l’accesso attuale. L’accesso Codex in uso rimane invariato.|只能恢复至空存储。恢复后请重新保存当前登录。Codex 当前登录不变。|Restaura solo en un almacén vacío. Vuelve a guardar la sesión actual. La sesión activa de Codex no cambia.|केवल खाली स्टोर में बहाल करें। बाद में मौजूदा साइन-इन दोबारा सहेजें। चालू Codex लॉगिन नहीं बदलेगा।
+password|Backup password|Password di backup|备份密码|Contraseña de copia|बैकअप पासवर्ड
+repeatPassword|Repeat password|Ripeti password|重复密码|Repetir contraseña|पासवर्ड दोहराएँ
+badPass|Use at least 12 characters and at most 256 bytes.|Usa almeno 12 caratteri e massimo 256 byte.|至少 12 个字符，不超过 256 字节。|Usa 12 caracteres o más y hasta 256 bytes.|12 अक्षर या अधिक और 256 बाइट तक रखें।
+wipe|Erase local profiles|Cancella profili locali|清除本机账号|Borrar perfiles locales|स्थानीय प्रोफ़ाइल मिटाएँ
+wipeHint|This removes all saved profiles and preferences. Your active login and exported backup stay in place. Type ERASE to confirm.|Elimina tutti i profili e le preferenze salvati. Accesso attivo e backup esportato restano. Scrivi ERASE per confermare.|这将删除所有已保存的账号和偏好。保留当前登录和导出的备份。输入 ERASE 确认。|Quita perfiles y preferencias guardados. Tu sesión activa y copia exportada se conservan. Escribe ERASE para confirmar.|सभी सहेजी प्रोफ़ाइल और प्राथमिकताएँ मिटेंगी। सक्रिय साइन-इन और निर्यात किया बैकअप रहेंगे। पुष्टि के लिए ERASE लिखें।
+eraseConfirm|Type ERASE|Scrivi ERASE|输入 ERASE|Escribe ERASE|ERASE लिखें
+diagnostics|Connection check|Verifica connessione|连接诊断|Diagnóstico|कनेक्शन जाँच
+repair|Repair connection|Ripara connessione|修复连接|Reparar conexión|कनेक्शन ठीक करें
+repairHint|Register the local connector for this Chrome extension again. If Chrome cannot connect at all, run your verified setup file again.|Registra di nuovo il connettore per questa estensione. Se la connessione è assente, esegui di nuovo il programma verificato.|重新为此 Chrome 扩展注册本机连接器。完全无法连接时请重新运行已验证的安装程序。|Vuelve a registrar el conector para esta extensión. Si no hay conexión, ejecuta de nuevo el instalador verificado.|इस एक्सटेंशन के लिए कनेक्टर फिर रजिस्टर करें। कनेक्शन न हो तो सत्यापित सेटअप दोबारा चलाएँ।
+report|Download local report|Scarica report locale|下载本机报告|Descargar informe local|लोकल रिपोर्ट डाउनलोड
+reportHint|Includes version and check results only. Review it before sharing. Nothing is sent automatically.|Solo versione e risultati. Controlla prima di condividere. Nessun invio automatico.|仅含版本和检查结果。分享前请审核。不会自动发送。|Solo incluye versión y resultados. Revísalo antes de compartir. Nada se envía automáticamente.|सिर्फ़ संस्करण और जाँच नतीजे। साझा करने से पहले देखें। अपने आप कुछ नहीं भेजा जाएगा।
+dcli|Codex CLI|Codex CLI|Codex CLI|Codex CLI|Codex CLI
+ddesktop|Codex Desktop|Codex Desktop|Codex Desktop|Codex Desktop|Codex Desktop
+dregistered|Registration|Registrazione|注册状态|Registro|पंजीकरण
+dorigin|Extension ID|ID estensione|扩展 ID|ID de extensión|एक्सटेंशन आईडी
+ddata|Local store|Archivio locale|本机存储|Datos locales|लोकल स्टोर
+dversion|Connector version|Versione connettore|连接器版本|Versión del conector|कनेक्टर संस्करण
+dbackup|Backup present|Backup presente|已有备份|Copia disponible|बैकअप उपलब्ध
+dcompanion|Companion running|Assistente attivo|助手正在运行|Asistente activo|सहायक चालू है
+dhosted|Signed downloads|Download firmati|已签名下载|Descargas firmadas|हस्ताक्षरित डाउनलोड
+dprotected|Encrypted|Cifrato|已加密|Cifrado|एन्क्रिप्टेड
+yes|Yes|Sì|是|Sí|हाँ
+no|No|No|否|No|नहीं
+guide|Move your accounts|Trasferisci gli account|迁移账号|Trasladar cuentas|खाते लाएँ
+guide1|Quit your old account manager. Avoid running two switchers on the same login.|Chiudi il vecchio gestore. Evita due gestori sullo stesso accesso.|先退出旧账号管理器。避免两个工具同时操作同一登录。|Cierra el gestor anterior. Evita usar dos gestores para la misma sesión.|पुराना खाता प्रबंधक बंद करें। एक साइन-इन के लिए दो स्विचर साथ न चलाएँ।
+guide2|Choose Save current login to keep the account already active on this computer.|Scegli Salva accesso attuale per registrare l’account attivo sul computer.|选择保存当前登录，保留这台电脑上使用的账号。|Elige Guardar sesión actual para registrar la cuenta activa en este equipo.|इस कंप्यूटर पर चालू खाता रखने के लिए मौजूदा साइन-इन सहेजें।
+guide3|Sign in with the browser for every other account or workspace. Complete any verification requested by the provider.|Per ogni altro account o area di lavoro accedi dal browser e completa le verifiche.|其他账号或工作区请逐个通过浏览器登录并完成验证。|Inicia sesión en el navegador por cada cuenta o espacio adicional. Completa la verificación del proveedor.|हर दूसरे खाते या कार्यक्षेत्र के लिए ब्राउज़र से साइन इन करें। प्रदाता की जाँच पूरी करें।
+guide4|Refresh usage, check the account names and save your work before switching.|Aggiorna le quote, verifica gli account e salva il lavoro prima del cambio.|切换前请刷新用量、核对账号并保存工作。|Actualiza el uso, confirma las cuentas y guarda tu trabajo antes de cambiar.|बदलने से पहले उपयोग अपडेट करें, नाम जाँचें और काम सहेजें।
+getStarted|Get started|Inizia|开始|Empezar|शुरू करें
+discardChanges|Opening a new tab discards unsaved edits here.|Aprendo una nuova scheda perderai le modifiche non salvate.|打开新标签页将放弃此处未保存的更改。|Al abrir una pestaña nueva se descartarán los cambios sin guardar.|नया टैब खोलने पर यहाँ के बिना सहेजे बदलाव हट जाएँगे।
+codexOnly|Desktop appearance and keyboard shortcuts are available for Codex accounts only.|Aspetto del desktop e scorciatoie da tastiera sono disponibili solo per gli account Codex.|仅 Codex 账号可设置桌面外观和键盘快捷键。|La apariencia del escritorio y los atajos de teclado solo están disponibles para cuentas de Codex.|डेस्कटॉप की दिखावट और कीबोर्ड शॉर्टकट केवल Codex खातों में उपलब्ध हैं।
+shortcutTip|Press / to search and Esc to go back.|Premi / per cercare ed Esc per tornare indietro.|按 / 搜索，Esc 返回。|Pulsa / para buscar y Esc para volver.|खोज के लिए / और वापस जाने के लिए Esc दबाएँ।
+`).trim().split('\n').filter(Boolean).map(line=>{const [key,...values]=line.split('|');return [key,values];}));

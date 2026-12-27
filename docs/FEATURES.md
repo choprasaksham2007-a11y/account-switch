@@ -1,0 +1,38 @@
+# What was rewritten
+
+The reference is the MIT-licensed [Codex Account Switcher revision 129fc96](https://github.com/liuzhao1225/codex-account-switcher/tree/129fc96f546a2d85af5e940a6bef1b68616e365e). The separate upstream reference contains all 172 tracked files. The new implementation uses Rust for native work, and bundled HTML, CSS and JavaScript for Chrome. The Swift, WPF and menu bar projects remain in the reference archive.
+
+| Reference area | New implementation | Scope in this build |
+| --- | --- | --- |
+| Local profile registry and switching | `connector/src/store.rs`, `codex.rs`, `codex/auth.rs` | Isolated staging, identity and workspace checks, single-writer locks, file rotation protection, verify and restore, up to 64 saved profiles. |
+| Codex browser login and quota | `codex/rpc.rs`, `codex/usage.rs` | Local installed CLI, file-backed browser sign-ins, five-hour, weekly and 30-day limits, credits and reset times. Optional post-switch verification checks the active login and usage without spending resets. A short-lived CLI process runs each check. |
+| Expiring banked resets | `codex/usage.rs` | Explicit consent, eligibility windows, pre-commit attempt history and repeat suppression. Usage data must identify the workspace. Missed checks are possible when Chrome is suspended. |
+| Subscription status | `codex/auth.rs`, `codex/usage.rs`, `extension/popup.js` | Live provider plan when returned, sign-in snapshot for expiry and last check. Live billing renewal, delinquency and the original private billing endpoint's retry flow are absent. |
+| Antigravity | `connector/src/antigravity.rs` | Normal CLI login, local registration, quota groups and keyring or file switching. Only synthetic fixture tests have run. |
+| Windows lifecycle and installer | `platform.rs`, `platform/windows.rs`, `platform/desktop.rs` | Windows x64, AppX lookup, supported installation paths, graceful close, optional forced exit restricted to matching app components, restart and per-user Chrome registration. |
+| macOS | `platform/unix.rs`, `tools/macos.py` | Source support for a separate universal setup. Cross-target checks passed. Mac packaging and runtime tests remain open. |
+| Chrome and shortcuts | `extension/popup.*`, `locale.js`, `translation.js`, `background.js` | Toolbar, dashboard, side panel, profile search, folders, shortcut slots, notes, pinning, ordering, return switch, removal, layout choices, frosted cards, five languages, quota badge and optional reminders. |
+| Per-account appearance | `extension/photos.js`, `store/visual.rs`, `store/theme.rs` | Local avatars and photos, presets, accent extraction, 1–50% opacity and two independent appearance controls. Only the two Codex appearance theme entries are journaled. Native colors take effect on the next switch or cold launch where the Desktop version recognizes those settings. |
+| Windows companion | `companion/windows.rs` | An input-transparent overlay, tray and draggable usage widget. The new `companion/windows/tracking.rs` keeps the layer above the visible Codex client and below other overlapping applications. It checks identity, bounds, visibility and stacking order and hides for minimized or cloaked windows. Scoped to a separate native messaging connection. Hidden while locked. The picture also hides in privacy mode. The standalone kit can preview the five built-in wallpapers without installing anything. |
+| Usage and guidance | `store/history.rs`, `extension/insights.js`, `extension/trends.js` | Five-hour reset times and live countdowns on the list, dated weekly and 30-day resets, freshness, expiry, workspace warnings, estimates, calendar, separate averages by allowance period, and a timeline with local switch times. Recommendations sort on the smallest reported percentage, with five-hour, weekly and pinned preferences as tie breakers. |
+| Optional convenience | `background.js`, `store.rs`, `platform/integrations.rs` | Confirmed switches have one red forced-exit checkbox, unchecked each time. Verification, Windows launch and dashboard delay are separate local preferences. One-click and automatic switches use graceful shutdown. The automatic path checks an exhausted active profile, a fresh positive target and a 15-minute cooldown. Windows can open a chosen local project. Unfinished tasks are not restored. |
+| Local security | `store/security.rs`, `store/vault.rs`, `store/backup.rs`, `platform/protection.rs` | Windows DPAPI login protection, PIN, Windows Hello, idle lock, a password-protected export, empty-store restore, and deliberate erasure of saved profiles. |
+| Support and migration | `extension/vault.js`, `platform/integrations.rs` | Guided registration, version and compatibility checks, host registration repair and an optional redacted local report. No publisher telemetry. |
+| Native updates | `extension/release.js`, `tools/package.py` | Compares built-in versions locally. Signed hosted builds can opt into digest-pinned downloads. Windows setup always needs a user action. Private unpacked copies require manual updates. |
+| Companion site and native release pipelines | `store/`, `tools/`, `docs/`, `tests/` | New store materials and packaging tools. No hosted website, public release, old signing keys, GitHub Actions deployment, or cloning of the original author's branding. |
+
+## Native boundary
+
+Chrome loads a single local service worker. Only the associated popup, dashboard and side panel are accepted as senders. Demo URLs have no connector access. The connector accepts the precise build origin and Chrome's optional parent-window argument. Its request vocabulary excludes caller-supplied paths, URLs, shell commands, login bytes or arbitrary CLI methods. Native messaging uses length-prefixed JSON, with a 680,000-byte inbound limit for the two size-limited JPEGs and a 1,000,000-byte reply budget. Photos and history are fetched separately from profile metadata. The local CLI uses a separate JSON Lines connection.
+
+Setup installs under the Windows user's local application data folder and registers `com.accountswitch.connector` with Chrome. The installed host does not listen on any network port. The optional test server is an independent script serving one setup file on loopback. Provider sign-in may use the provider CLI's standard browser callback.
+
+Status reads the local index. The active label records the last registered or switched identity. After a change outside Account Switch, register the actual current login again. Switching rechecks local state before writing. Monitoring refreshes one account at a time so a foreground action can halt a remaining background queue. This does not preserve running Codex work across a restart.
+
+## Limits and deliberate choices
+
+- The new store starts empty. There is no bulk import of another program's saved credentials. Use **Save current login** for the current identity and normal browser login for other authorized accounts.
+- API keys, unsupported credential stores, multiple native sessions in a single file and ambiguous workspace changes are rejected. The provider may request phone or other verification at sign-in.
+- The operating system restricts login file permissions. Windows encryption protects saved copies when enabled. Software running as that same Windows user may still access them.
+- Recovery handles reported errors. A power failure or forced process termination between writing the active login and recording the index can require re-registration.
+- The installable package targets Windows x64. The private Windows connector is unsigned. The overlay uses a separate translucent window above the Codex client area. An actual background image behind messages would require provider support.
