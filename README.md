@@ -1,13 +1,14 @@
 # Codex and Antigravity Account Switcher
 
-[![Windows tests](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/windows-tests.yml/badge.svg?branch=main)](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/windows-tests.yml)
-[![Mac tests](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/mac-tests.yml/badge.svg?branch=main)](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/mac-tests.yml)
+See which profile is active, how much usage you have left and when it resets. Switch between your own accounts from one desktop app.
 
-See how much Codex time you have left, when it resets and which account is active. Switch between your own Codex and Antigravity CLI profiles from the desktop app or the Chrome side panel.
+## [Download Desktop for Windows x64 (.exe)](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Account-Switch-Desktop-Setup.exe)
 
-**[Try the offline demo](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Account-Switch-Demo.html)** · [Windows desktop](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Codex-and-Antigravity-Account-Switcher-Desktop-Windows-x64.zip) · [Chrome and macOS downloads](#downloads) · [How your data is handled](store/PRIVACY.md)
+Open **Account-Switch-Desktop-Setup.exe**, click **Install**, then **Finish**. Find **Codex and Antigravity Account Switcher Desktop** in the Start menu.
 
-Open the downloaded HTML file in a browser. Try switching from **Design studio** to **Personal**, then choose **Switch back**. The demo uses fictional profiles and works offline without a login, extension or installer.
+**One download.** The installer includes the compiled Rust app. You do not need Chrome, the browser connector or a Rust installation. The Windows build is unsigned. [Verify the installer checksum](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/SHA256SUMS-Desktop-Setup.txt) before running it.
+
+[Portable Windows ZIP](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Codex-and-Antigravity-Account-Switcher-Desktop-Windows-x64.zip) · [macOS and optional Chrome edition](#downloads) · [Offline demo](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Account-Switch-Demo.html) · [Privacy](store/PRIVACY.md)
 
 ![Account dashboard with five-hour and weekly allowances, local reset countdowns and a personalized active profile](docs/windows-dashboard.png)
 
@@ -15,14 +16,20 @@ Open the downloaded HTML file in a browser. Try switching from **Design studio**
 
 ## Downloads
 
-| Platform | Desktop | Chrome | Checksums |
+Choose **Desktop** for the standalone app. Only the optional **Chrome** edition needs the local connector.
+
+| Platform | Desktop | Optional Chrome edition | Checksums |
 | --- | --- | --- | --- |
-| Windows x64 | [Standalone app](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Codex-and-Antigravity-Account-Switcher-Desktop-Windows-x64.zip) | [Extension and Rust connector](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Codex-and-Antigravity-Account-Switcher-Chrome-Windows-x64.zip) | [SHA-256](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/SHA256SUMS.txt) |
+| Windows x64 | **[Installer](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Account-Switch-Desktop-Setup.exe)** · [Portable ZIP](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Codex-and-Antigravity-Account-Switcher-Desktop-Windows-x64.zip) | [Extension and Rust connector](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Codex-and-Antigravity-Account-Switcher-Chrome-Windows-x64.zip) | [Installer](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/SHA256SUMS-Desktop-Setup.txt) · [Other files](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/SHA256SUMS.txt) |
 | macOS 14+, Apple silicon and Intel | [Desktop preview](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Codex-and-Antigravity-Account-Switcher-Desktop-macOS-universal.zip) | [Chrome preview](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Codex-and-Antigravity-Account-Switcher-Chrome-macOS-universal.zip) | [SHA-256](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/SHA256SUMS-macOS.txt) |
 
 The Windows builds are unsigned. The Mac previews are ad hoc signed and lack Apple notarization. Check the hashes and use software you trust. Keep your OS security protections enabled. The Chrome extension is currently distributed unpacked through GitHub. [Release notes](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/tag/v0.4.3) · [Build from source](docs/RELEASE.md) · [Privacy](store/PRIVACY.md)
 
+Want to look around first? Open the [offline demo](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Account-Switch-Demo.html) in a browser, choose **Personal**, then **Switch back**. It uses fictional profiles and needs no login or installation.
+
 ## What’s new in 0.4.3
+
+- **Install Desktop in one step.** The Windows installer adds a Start menu shortcut and an uninstaller for your Windows user. The portable ZIP is still available.
 
 - **Get a faster first reading.** Open **Settings → Automation → Faster repeat refreshes**. If you already enabled this in an earlier version, select **Speed up the first refresh** to review the new option. Your existing setting keeps using the installed CLI until you opt in.
 - **Check five profiles at once.** Each manual refresh requests new data. For eligible accounts, the Rust app checks usage directly with ChatGPT and matches the workspace, user ID and email before saving a result. Incompatible responses go to the CLI. If the identity conflicts, the app stops that read and displays an error.
@@ -51,11 +58,17 @@ Use one manager at a time. For Codex, use a supported file-backed ChatGPT sign-i
 
 ### Standalone Windows app
 
-1. Extract the entire desktop ZIP to a permanent folder. Keep `WebView2Loader.dll` next to `Account-Switch-Desktop.exe`.
-2. Open **Account-Switch-Desktop.exe** from File Explorer. The app uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). You do not need Chrome, Rust or administrator access.
-3. Choose **Try the demo** or **Add account**. Leave the app open or enable its tray mode for wallpaper, reminders and monitoring.
+1. Quit any earlier copy of Account Switcher, including the tray app. [Download the Desktop installer](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Account-Switch-Desktop-Setup.exe) and check its [SHA-256](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/SHA256SUMS-Desktop-Setup.txt).
+2. Open **Account-Switch-Desktop-Setup.exe** and choose **Install**. Leave **Open Account Switcher** selected and click **Finish**. Setup installs for your Windows user without requesting administrator access.
+3. Select **Try the demo** or **Add account**. Leave the app open or enable tray mode for wallpaper, reminders and monitoring.
+
+The app uses the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). If Setup reports that it is missing, install the Evergreen Runtime from Microsoft and run Setup again.
+
+**Prefer a portable app?** Extract the [Desktop ZIP](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Codex-and-Antigravity-Account-Switcher-Desktop-Windows-x64.zip) to a permanent folder and open **Account-Switch-Desktop.exe**. Keep `WebView2Loader.dll` beside it.
 
 ### Chrome on Windows
+
+Skip this section if you installed Desktop. **Account-Switch-Setup.exe** is the Chrome connector only.
 
 1. Extract the Chrome ZIP. Open `chrome://extensions` in Chrome 120 or later, turn on **Developer mode**, select **Load unpacked** and choose the **extension** subfolder containing `manifest.json`.
 2. Open **Account-Switch-Setup.exe** once, or click **Connect Codex** to request the [same setup file](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Account-Switch-Setup.exe) from GitHub. Verify the file and approve installation yourself. Chrome cannot install the native connector silently.
@@ -94,16 +107,19 @@ On Windows the picture inside Codex is a separate click-through overlay. Account
 
 Earlier versions were named **Account Switch**. The storage directories, extension ID, native host and Windows executable names are unchanged so an upgrade finds the same local profiles.
 
-- **Upgrading from an older build** — Check your protection settings first. Existing stores keep their previous settings. If you use backups, export one before upgrading and keep the passphrase safe. Close the desktop app or disable the old extension before updating. Extract the new app to a new folder, or install the new connector and load the matching extension. Avoid running older builds against upgraded data.
+- **Upgrading from an older build** — Check your protection settings first. Existing stores keep their previous settings. If you use backups, export one before upgrading and keep the passphrase safe. Close the desktop app or disable the old extension before updating. Run the new Desktop installer, extract the portable app to a fresh folder, or update the Chrome connector and its matching extension. When switching from a portable copy, turn off launch at login in the old copy first and enable it in the new one if needed. Avoid running older builds against upgraded data.
 - **Storage** — The Windows editions share `%LOCALAPPDATA%\Account Switch\data`. The Mac editions share `~/Library/Application Support/Account Switch/data`. The manager protects saved login copies separately from the provider's active login. Metadata, history and photos remain accessible to your operating-system user. A PIN locks the manager. Use a separate OS account on a shared computer.
 - **Backups** — An export replaces `backups\Account-Switch.asbackup` in the data folder. Restore into an empty manager and register the current login again afterward. Keep backups and diagnostic reports private.
-- **Removal** — To clear the manager first, choose **Settings → Security & backups → Erase local profiles**. Your active provider login and exported backup remain. Close and remove the desktop folder, or remove the Chrome extension and run `.\Account-Switch-Setup.exe --uninstall`. Removing an edition by itself preserves the data folder.
+- **Removal** — To clear the manager first, choose **Settings → Security & backups → Erase local profiles**. Your active provider login and exported backup remain. Quit the app, then open **Windows Settings → Apps → Installed apps** and uninstall **Codex and Antigravity Account Switcher Desktop**. For a portable copy, remove the extracted folder. For Chrome, remove the extension and run `.\Account-Switch-Setup.exe --uninstall`. Removing an edition by itself preserves the data folder.
 
 [Privacy and retention](store/PRIVACY.md) · [Verification](docs/TESTING.md) · [Architecture and features](docs/FEATURES.md) · [Build and release](docs/RELEASE.md) · [Report a problem](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/issues)
 
 Please use fictional data in public issues. Never post login files, personal screenshots, PINs, backups or tokens.
 
 ## Help improve the project
+
+[![Windows tests](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/windows-tests.yml/badge.svg?branch=main)](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/windows-tests.yml)
+[![Mac tests](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/mac-tests.yml/badge.svg?branch=main)](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/mac-tests.yml)
 
 If the switcher saves you time, a GitHub star helps others find it. For a useful [bug report](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/issues/new?template=bug_report.md), include your platform, edition, version, steps and expected result. The [test guide](docs/TESTING.md) explains how to work with fictional profiles.
 

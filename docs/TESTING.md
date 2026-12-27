@@ -2,6 +2,12 @@
 
 The local Windows checks used the current Rust connector, WebView2 dashboard and unpacked extension. All real-account observations were made locally. Automated suites use empty or fictional profiles.
 
+## Windows Desktop installer
+
+The [installer test run](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/runs/52158600110) used the published 0.4.3 Desktop ZIP on a clean GitHub-hosted Windows machine. It compared all seven installed payload files byte for byte, checked the Start menu shortcut and Installed apps entry, launched the dashboard and demo in isolated stores, then reinstalled and removed the program. A sample profile file and an unrelated startup entry survived. The test also checked removal of Desktop's own startup entry and verified that the Chrome connector was never registered.
+
+`tests/windows_installer_qa.py` validates the ZIP locally without launching it. Installation tests are limited to disposable GitHub-hosted Windows runners. See the [installer build guide](RELEASE.md#windows-desktop-installer).
+
 ## Current coverage
 
 - **Windows** passed 100 tests for Desktop and 99 for the Chrome connector locally. The suites overlap. Five machine-dependent checks per edition are excluded from the default runs. The empty-home CLI check passed separately. Coverage includes matching identities and workspaces, rejecting changed logins, unsupported usage responses, the upgrade consent path and wallpaper placement for both visible and hidden layers.

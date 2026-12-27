@@ -24,6 +24,31 @@ The download link points to the versioned asset in this repository. Forks can us
 
 The desktop switch engine runs inside the same process as the native Win32 shell. The embedded page uses a restricted local origin. Use `Account-Switch-Desktop.exe --demo` for fictional accounts, or `--check-desktop` and `--check-demo` to run the hidden startup checks without changing saved profiles.
 
+## Windows Desktop installer
+
+Desktop users can [download one installer](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/Account-Switch-Desktop-Setup.exe). The portable archive and the browser edition remain separate downloads. Only the browser edition uses `Account-Switch-Setup.exe`.
+
+The installer for 0.4.3 wraps the existing Windows Desktop ZIP. This [installer recipe](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/tree/cd8cd3f7fd53e1a69fcbc706c0583b3736238910) was added after the app was tagged. The original ZIP, app version, application bytes, checksums and source tag are unchanged. Compare the setup executable with [SHA256SUMS-Desktop-Setup.txt](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v0.4.3/SHA256SUMS-Desktop-Setup.txt). Neither the installer nor the app is signed.
+
+### Rebuild with Inno Setup
+
+On a Windows build machine, install [Inno Setup 6.3 or later](https://jrsoftware.org/isinfo.php) and Python 3.11 or later. Start with a trusted Windows Desktop ZIP whose SHA-256 you have checked. From the installer revision, use the following example for 0.4.3.
+
+```powershell
+$archive = "dist/github/Codex-and-Antigravity-Account-Switcher-Desktop-Windows-x64.zip"
+$digest = "0113bab4bd1a9dd78a80a54f71765ae9a86f0b26ebece9caa74c178f9237eac5"
+python -B tests/windows_installer_qa.py $archive --sha256 $digest
+python -B tools/windows_installer.py $archive --sha256 $digest --out dist/setup
+```
+
+For your own builds supply the digest for your verified archive. The packager requires a clean output location for the installer and checksum. It uses the application icon and seven files from the portable ZIP, excluding the portable extraction instructions. It verifies the WebView2 loader, includes the license notices, and leaves the native browser host out of the installer.
+
+The [Desktop installer workflow](https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/actions/workflows/desktop-installer.yml) downloads the published Windows Desktop ZIP matching the source version. For a later release, run the workflow manually against its packaging revision and enter the verified ZIP digest. The workflow has read-only repository access. It exercises the installer on a fresh Windows VM and provides two files for a maintainer to review and attach to the matching release. Builds can have different timestamps. Verify the downloaded executable against the checksum from the same build.
+
+### Installation layout
+
+Setup checks for the [WebView2 Evergreen Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution) and installs for the current Windows user under `%LOCALAPPDATA%\Programs\Codex and Antigravity Account Switcher\Desktop`. It creates one Start menu shortcut and one Installed apps entry. Existing portable copies and the shared profile folder remain separate. Uninstall removes a launch-at-login command only when it points to this installed executable.
+
 ## Signed Windows releases
 
 Use the publisher’s own Windows code-signing certificate and a trusted timestamp service. Run `tools/sign_windows.ps1` separately on the extracted `Account-Switch-Desktop.exe` and the companion `Account-Switch-Setup.exe`, using the same `-OutputFolder`, `-Thumbprint`, `-TimestampUrl` and `-SignTool`. The script writes new signed copies and refuses to replace existing files.
