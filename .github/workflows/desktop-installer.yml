@@ -1,0 +1,52 @@
+name: Desktop installer
+
+on:
+  push:
+    branches: ['installer/**']
+  workflow_dispatch:
+    inputs:
+      zip_sha256:
+        description: SHA-256 of the published Windows Desktop ZIP for this revision
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    name: Install, launch, reinstall and remove Windows Desktop
+    runs-on: windows-2025
+    timeout-minutes: 12
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUTF8: "1"
+      # Automatic builds wrap the exact published 0.4.3 portable ZIP.
+      ZIP_SHA256: ${{ inputs.zip_sha256 || '0113bab4bd1a9dd78a80a54f71765ae9a86f0b26ebece9caa74c178f9237eac5' }}
+      ARCHIVE: Codex-and-Antigravity-Account-Switcher-Desktop-Windows-x64.zip
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the published Desktop download before packaging it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:ZIP_SHA256 -notmatch '^[a-fA-F0-9]{64}$') { throw 'Invalid digest' }
+          $version = python -c "import sys; sys.path.insert(0, 'tools'); from package import VERSION; print(VERSION)"
+          if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid version' }
+          $source = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$version/$env:ARCHIVE"
+          Invoke-WebRequest -Uri $source -OutFile $env:ARCHIVE -MaximumRedirection 5 -TimeoutSec 90
+          if ((Get-FileHash -LiteralPath $env:ARCHIVE).Hash -ine $env:ZIP_SHA256) { throw 'Desktop ZIP mismatch' }
+      - name: Build a per-user executable from the verified ZIP
+        run: python -B tools/windows_installer.py "$env:ARCHIVE" --sha256 "$env:ZIP_SHA256" --out dist/setup
+      - name: Verify payload, WebView2, Start menu, uninstall and preserved profiles
+        run: python -B tests/windows_installer_qa.py "$env:ARCHIVE" --sha256 "$env:ZIP_SHA256" --install-from dist/setup
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Windows-Desktop-Setup
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            dist/setup/Account-Switch-Desktop-Setup.exe
+            dist/setup/SHA256SUMS-Desktop-Setup.txt

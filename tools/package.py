@@ -37,7 +37,7 @@ def source():
         ".":["LICENSE","README.md",".gitignore"],
         ".github/workflows":["*.yml"],
         ".github/ISSUE_TEMPLATE":["bug_report.md"],
-        "desktop":["*.js","*.txt","*.swift"],
+        "desktop":["*.js","*.txt","*.swift","windows.iss"],
         "connector":["Cargo.toml","Cargo.lock","app.rc","build.rs","icon.ico","src/**/*.rs"],
         "docs":["*.md","windows-*.png","Dashboard.png","Narrow.png","Personalize.png","Usage.png"],"tools":["*.py","*.ps1"],"tests":["*.py","*.js"],
         "extension":["*.js","*.json","*.css","*.html","*.svg","icons/*.png","assets/*.jpg","fonts/dm-sans.woff2","fonts/OFL.txt"],
