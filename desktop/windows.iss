@@ -76,9 +76,9 @@ function InitializeSetup(): Boolean;
 begin
   Result := RuntimePresent(HKLM32) or RuntimePresent(HKCU);
   if not Result then
-    SuppressibleMsgBox('Account Switcher needs Microsoft Edge WebView2 Runtime.' +
-      #13#10 + 'Install the Evergreen Runtime from Microsoft, then run this installer again.' +
-      #13#10#13#10 + 'https://developer.microsoft.com/microsoft-edge/webview2/',
+    SuppressibleMsgBox('Account Switcher needs Microsoft Edge WebView2 Runtime.' + #13#10 +
+      'Install the Evergreen Runtime from Microsoft, then run this installer again.' + #13#10#13#10 +
+      'https://developer.microsoft.com/microsoft-edge/webview2/',
       mbError, MB_OK, IDOK);
 end;
 
