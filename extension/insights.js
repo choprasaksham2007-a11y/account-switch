@@ -5,9 +5,20 @@ const validPct = n => Number.isFinite(n) && n >= 0 && n <= 100;
 const availableKeys = a => periods.filter(key => validPct(a?.usage?.[key]));
 const snapshotQuality = a => Math.min(...availableKeys(a).map(key => a.usage[key]));
 
+// The live subscription and the last sign-in snapshot can disagree. Use the
+// former only within the billing cache window, including an explicit null end
+// date for a free plan. A known inactive account always needs a manual choice.
+export function freshSubscription(checkedAt,now=Date.now()) {
+    const age=now-Date.parse(checkedAt);
+    return Number.isFinite(age)&&age>=-60000&&age<=15*60*1000;
+}
+
 export function health(a, now = Date.now()) {
     if (!a) return 'unknown';
-    const expiry = a.usage?.validUntil === undefined ? a.validUntil : a.usage.validUntil;
+    const record=a.provider==='codex'&&a.subscription;
+    if(record?.active===false)return 'billingInactive';
+    const fresh=record?.active===true&&!a.subscriptionError&&freshSubscription(record.checkedAt,now);
+    const expiry = fresh?record.validUntil:a.usage?.validUntil === undefined ? a.validUntil : a.usage.validUntil;
     if (expiry && Date.parse(expiry) <= now) return 'expired';
     if (a.error) return 'error';
     const keys = availableKeys(a);

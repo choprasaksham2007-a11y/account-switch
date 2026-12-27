@@ -36,7 +36,7 @@ def source():
     for area,patterns in {
         ".":["LICENSE","README.md",".gitignore"],
         ".github/workflows":["*.yml"],
-        "desktop":["*.js","*.txt"],
+        "desktop":["*.js","*.txt","*.swift"],
         "connector":["Cargo.toml","Cargo.lock","app.rc","build.rs","icon.ico","src/**/*.rs"],
         "docs":["*.md","windows-*.png","Dashboard.png","Narrow.png","Personalize.png","Usage.png"],"tools":["*.py","*.ps1"],"tests":["*.py","*.js"],
         "extension":["*.js","*.json","*.css","*.html","*.svg","icons/*.png","assets/*.jpg","fonts/dm-sans.woff2","fonts/OFL.txt"],
@@ -196,7 +196,7 @@ included setup and open Preview Codex wallpapers.cmd. Bring Codex to the
 front. Five images appear for eight seconds each and vanish automatically.
 No install, login access or settings change is needed for the preview.
 
-Version 0.3.0 uses the same private Chrome ID and local profile store.
+Version 0.4.0 uses the same private Chrome ID and local profile store.
 For an upgrade, disable the older unpacked extension in Chrome, close its
 tabs, and run the new setup. Update your unpacked folder with the files in
 the extension subfolder and re-enable it. Keep a single copy enabled.

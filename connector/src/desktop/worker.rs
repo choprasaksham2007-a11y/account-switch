@@ -48,7 +48,10 @@ impl Companion {
         let wallpaper = settings["privacy"] != true
             && state["accounts"].as_array().is_some_and(|rows| {
                 rows.iter().any(|a| {
-                    a["provider"] == "codex" && a["active"] == true && a["style"]["overlay"] == true
+                    a["provider"] == "codex"
+                        && a["active"] == true
+                        && a["style"]["overlay"] == true
+                        && a["style"]["intensity"] != 0
                 })
             });
         let wanted = !self.paused

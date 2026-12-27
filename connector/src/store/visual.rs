@@ -59,7 +59,7 @@ impl Style {
             "Choose a shorter one-line name and folder."
         );
         ensure!(
-            self.slot <= 3 && valid_color(&self.accent) && (1..=50).contains(&self.intensity),
+            self.slot <= 3 && valid_color(&self.accent) && self.intensity <= 50,
             "Invalid profile style."
         );
         ensure!(
@@ -178,6 +178,9 @@ impl Store {
         style.has_avatar = photos.avatar.is_some();
         style.has_wallpaper = photos.wallpaper.is_some();
         style.check(db.accounts[i].provider)?;
+        if style.intensity == 0 {
+            style.overlay = false;
+        }
         if style.overlay {
             ensure!(cfg!(windows), "The image overlay requires Windows.")
         }
@@ -217,6 +220,7 @@ impl Store {
         if a.active
             && a.provider == Provider::Codex
             && a.style.overlay
+            && a.style.intensity > 0
             && codex::identity(&self.active)?["key"] == a.key
         {
             return read(&self.home(id))?
@@ -262,10 +266,7 @@ mod tests {
                 has_wallpaper: true,
                 ..Style::default()
             };
-            assert_eq!(
-                s.check(Provider::Codex).is_ok(),
-                (1..=50).contains(&intensity)
-            );
+            assert_eq!(s.check(Provider::Codex).is_ok(), intensity <= 50);
         }
         assert!(!valid_color("#00000Ã©"));
         assert!(!valid_color("url(x)"));

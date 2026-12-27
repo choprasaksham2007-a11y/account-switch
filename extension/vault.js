@@ -5,7 +5,9 @@ import {t} from './locale.js';
 export function vaultViews(ui){
     const {el,div,span,icon,button,tool,para,titleRow,go,send,windows,preview,profiles,state,dialog,leaveDialog,confirmAction,toast,route}=ui;
     const security=state?.security||{};
-    const enabled=windows&&!preview&&!!state?.security;
+    const mac=ui.mac;
+    const enabled=(windows||mac&&state?.capabilities?.macProtection)&&!preview&&!!state?.security;
+    const protection=mac?'keychainHelp':'encryptHelp';
     const row=(title,value)=>div('line',span('muted',title),span('value',value));
     const frame=(key,child)=>[titleRow(t(key),()=>go('settings')),child];
     const section=k=>el('h2','section-label',t(k));
@@ -26,7 +28,7 @@ export function vaultViews(ui){
     function credentials(action){
         if(!enabled||dialog.open)return;
         const isBackup=['export','restore'].includes(action),isWipe=action==='wipe',danger=isWipe||action==='disablepin';
-        const description={enablepin:'pinHint',changepin:'pinHint',disablepin:'removePinHint',
+        const description={enablepin:'pinHint',changepin:'pinHint',disablepin:mac?'removePinMac':'removePinHint',
             export:'backupHint',restore:'restoreHint',wipe:'wipeHint'}[action];
         const title=isWipe?'wipe':action;
         const heading=el('h2','',t(title));heading.id='dialog-title';
@@ -81,7 +83,7 @@ export function vaultViews(ui){
         const form=el('form','unlock-form',label,arrow);
         form.autocomplete='off';
         const hello=button(t('helloUnlock'),()=>send('security',{action:'hello-unlock',confirmed:true},'home'),'fingerprint','secondary full');
-        if(security.hello)form.append(hello);
+        if(windows&&security.hello)form.append(hello);
         form.onsubmit=e=>{
             e.preventDefault();
             if(!/^[0-9]{6,12}$/.test(input.value)){
@@ -106,8 +108,8 @@ export function vaultViews(ui){
         page.append(section('localSecurity'));
         if(security.encrypted){
             page.append(div('safe-state',icon('privacy'),el('h3','',t('encrypted'))));
-        }else page.append(act('encrypt',()=>proceed('encrypt','encryptHelp',()=>send('security',{action:'encrypt',enabled:true,confirmed:true}))));
-        page.append(para(t('encryptHelp')));
+        }else page.append(act('encrypt',()=>proceed('encrypt',protection,()=>send('security',{action:'encrypt',enabled:true,confirmed:true}))));
+        page.append(para(t(protection)));
         if(!security.pin){
             const pin=act('enablepin',()=>credentials('enablepin'),'key',true);
             pin.disabled=!enabled||!security.encrypted;
@@ -138,7 +140,9 @@ export function vaultViews(ui){
         const restoreButton=act('restore',()=>credentials('restore'),'upload',true);
         restoreButton.disabled=!enabled||profiles.length!==0;
         exportButton.disabled=!enabled||!profiles.length;
-        page.append(section('backup'),para(t('backupHint')),el('code','backup-path',String.raw`%LOCALAPPDATA%\Account Switch\data\backups\Account-Switch.asbackup`),
+        const path=mac?'~/Library/Application Support/Account Switch/data/backups/Account-Switch.asbackup':
+            String.raw`%LOCALAPPDATA%\Account Switch\data\backups\Account-Switch.asbackup`;
+        page.append(section('backup'),para(t('backupHint')),el('code','backup-path',path),
             exportButton,restoreButton,para(t('restoreHint')));
         const wipe=button(t('wipe'),()=>credentials('wipe'),'trash','delete full');
         wipe.disabled=!enabled;
@@ -150,7 +154,7 @@ export function vaultViews(ui){
         const panel=div('pane inset connection-pane');
         const check=ui.desktop?'desktopCheck':'diagnostics';
         panel.append(div('feature-title',span('icon-box',icon('pulse')),div('grow',
-            el('h2','',t(ui.desktop?'desktopApp':'connector')),para(t(ui.desktop?'reportHint':'repairHint')))));
+            el('h2','',t(ui.desktop?(mac?'desktopMac':'desktopApp'):'connector')),para(t(ui.desktop?'reportHint':'repairHint')))));
         if(preview||!record)panel.append(para(t(preview?'fake':'failed'),'notice-text'));
         else{
             const safe={};
@@ -184,7 +188,7 @@ export function vaultViews(ui){
             }else panel.append(button(t('report'),report,'download','link menu'),para(t('reportHint')));
         }
         if(!preview)panel.append(button(t(check),()=>send('diagnostics',{},'diagnostics'),'refresh','secondary full'));
-        if(!ui.desktop&&windows&&!preview)panel.append(button(t('repair'),()=>proceed('repair','repairHint',()=>send('repair',{confirmed:true},'settings')),'controls','secondary full'));
+        if(!ui.desktop&&enabled)panel.append(button(t('repair'),()=>proceed('repair','repairHint',()=>send('repair',{confirmed:true},'settings')),'controls','secondary full'));
         return frame(check,panel);
     }
     return {security:securityPage,locked:lockScreen,diagnostics};

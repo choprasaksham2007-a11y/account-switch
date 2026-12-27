@@ -225,6 +225,10 @@ impl Server {
         self.request("account/read", json!({"refreshToken":false}))
     }
 
+    pub(super) fn renew_inactive(&mut self) -> Result<Value> {
+        self.request("account/read", json!({"refreshToken":true}))
+    }
+
     pub(super) fn limits(&mut self) -> Result<Value> {
         self.request("account/rateLimits/read", json!({}))
     }

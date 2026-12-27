@@ -2,14 +2,26 @@
 // command strings, arbitrary file paths or JavaScript evaluation in this bridge.
 import {health, rankAccounts} from './insights.js';
 
-const wire = globalThis.chrome?.webview;
-if (!wire || location.origin !== 'https://account-switch.invalid' || window.top !== window) {
-    throw new Error('The desktop bridge requires its local Windows host.');
+const macHandler = location.protocol==='file:' && globalThis.webkit?.messageHandlers?.accountSwitch;
+const wire = macHandler ? {
+    addEventListener(_,fn){
+        this.reply=fn;
+        window.addEventListener('account-switch-refresh',()=>fn({data:{event:'refreshed'}}));
+    },
+    postMessage(envelope){
+        const seq = envelope.seq;
+        macHandler.postMessage(envelope).then(result=>this.reply({data:{seq,result}}),
+            ()=>this.reply({data:{seq,result:{ok:false,error:'The Mac app is unavailable.'}}}));
+    }
+} : globalThis.chrome?.webview;
+if (!wire || (!macHandler && location.origin !== 'https://account-switch.invalid') || window.top !== window) {
+    throw new Error('The desktop bridge requires its bundled host.');
 }
 const pending = new Map();
 const listeners = new Set();
 const id = 'account-switch-desktop';
 const isolated = new URLSearchParams(location.search).get('demo') === '1';
+let releaseDue = 0;
 let counter = 0, generation = 0, current, due = 0, polling = false, lastAutomatic = 0;
 const notify = event => {
     for (const listener of listeners) listener({event}, {id});
@@ -20,6 +32,12 @@ function observe(state) {
     // Store only the few flags needed by the background scheduler.
     current = {monitor:state.settings.monitor && !state.locked, reset:state.settings.autoReset,
         pin:!!state.security?.pin, locked:state.locked, lockAt:state.security?.lockAt};
+    if (!state.capabilities?.updates || !state.settings.checkReleases || state.locked) releaseDue=0;
+    else {
+        const seen=Date.parse(state.release?.checkedAt);
+        if (Number.isFinite(seen) && seen<=Date.now() && seen>Date.now()-3600000) releaseDue=seen+3600000;
+        else if(!releaseDue) releaseDue=Date.now()+5000;
+    }
     if (!current.monitor) due = 0;
     else if (!due || !prior?.monitor || prior.reset !== current.reset) {
         due = Date.now() + (current.reset ? 60000 : 300000);
@@ -44,7 +62,7 @@ function call(request) {
         const seq = ++counter;
         pending.set(seq, resolve);
         try { wire.postMessage({seq,request}); }
-        catch { pending.delete(seq); resolve({ok:false,error:'The Windows app is unavailable.'}); }
+        catch { pending.delete(seq); resolve({ok:false,error:'The desktop app is unavailable.'}); }
     });
 }
 function sendMessage(request) {
@@ -63,6 +81,15 @@ async function tick() {
     if (isolated || polling || !current || pending.size) return;
     const now = Date.now(), epoch = generation;
     const lockDue = current.pin && !current.locked && current.lockAt && now >= current.lockAt;
+    if (!lockDue && releaseDue && now>=releaseDue) {
+        releaseDue=now+3600000;
+        polling=true;
+        try {
+            const r=await call({op:'checkrelease',confirmed:true,automatic:true});
+            if(r?.state?.release?.newer) notify('refreshed');
+        } finally {polling=false;}
+        return;
+    }
     if (!lockDue && (!due || now < due)) return;
     polling = true;
     try {

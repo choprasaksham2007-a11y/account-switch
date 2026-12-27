@@ -2,7 +2,7 @@
 import {t} from './locale.js';
 import {defaultStyle,scenes} from './photos.js';
 let sequence=0;
-export function demoState(defaults){
+export function demoState(defaults,desktop=false){
     const now=Date.now();
     const date=hours=>new Date(now+hours*3600000).toISOString();
     function sample(name,email,note,plan,five,weekly,hours,days,wallpaper,folder,extra={}){
@@ -14,9 +14,12 @@ export function demoState(defaults){
             updatedAt:date(0),usage:{five,weekly,resetFive:date(hours),resetWeekly:date(days*24),resets:2,credits:'12.50'},...extra};
     }
     const accounts=[
-        sample('Maya Chen','maya@studio.example','Design studio','Team',82,64,2.2,3,'summit','Studio',{active:true,validUntil:date(18*24)}),
-        sample('Alex Morgan','alex@example.com','Personal','Plus',96,87,4,5,'tide','Home',{previous:true,pinned:true}),
-        sample('Noah Singh','noah@lab.example','Research','Pro',38,21,1,6,'dune','Studio'),
+        sample('Maya Chen','maya@studio.example','Design studio','Team',82,64,2.2,3,'summit','Studio',
+            {active:true,validUntil:date(18*24),snapshotCheckedAt:date(-36)}),
+        sample('Alex Morgan','alex@example.com','Personal','Plus',96,87,4,5,'tide','Home',
+            {previous:true,pinned:true,validUntil:date(9*24),snapshotCheckedAt:date(-60)}),
+        sample('Noah Singh','noah@lab.example','Research','Pro',38,21,1,6,'dune','Studio',
+            {validUntil:date(22*24),snapshotCheckedAt:date(-48)}),
         sample('Lena Ortiz','lena@studio.example','Studio CLI','',74,53,2,4,'','Studio',
             {provider:'antigravity',active:true,usage:{five:74,weekly:53,resetFive:date(2),resetWeekly:date(98),
                 groups:[{name:'Gemini',five:74,weekly:53,resetFive:date(2),resetWeekly:date(98)},
@@ -42,18 +45,28 @@ export function demoState(defaults){
         }
     }
     for(const [i,h] of [2,13,35,52].entries())switches.push({at:date(-h),id:accounts[i%3].id,ms:1840+i*120});
-    return {version:'0.2.1',platform:'preview',settings:{...defaults,showFive:true},log:[],accounts,
+    return {version:'0.4.0',platform:'preview',settings:{liveBilling:false,checkReleases:false,hideOnClose:false,...defaults,showFive:true},log:[],accounts,
+        capabilities:{nativeDesktop:desktop,billing:true,zeroOpacity:true,startup:desktop,updates:desktop,macProtection:true},startup:false,
         security:{locked:false,pin:false,encrypted:false,hello:false,idleMinutes:15},history:{samples,switches}};
 }
 export function simulate(state,request){
     const {op,id,provider}=request;
     const profile=state.accounts.find(a=>a.id===id);
     const now=new Date().toISOString();
+    function checkSubscription(a){
+        if(!a||a.provider!=='codex'||!state.settings.liveBilling)return;
+        a.subscription={active:true,plan:a.plan||'Free',checkedAt:now,delinquent:false,
+            validUntil:a.validUntil||null,willRenew:a.plan?a.plan!=='Plus':null};
+    }
     switch(op){
     case 'settings':state.settings={...request.settings};break;
+    case 'subscription':checkSubscription(profile);break;
+    case 'startup':state.startup=request.enabled;break;
+    case 'checkrelease':state.release={version:state.version,newer:false,checkedAt:now};break;
     case 'refresh':
         for(const a of state.accounts)if(!id||id===a.id){
             a.updatedAt=now;
+            checkSubscription(a);
             if(a.usage)state.history.samples.push({id:a.id,at:now,...a.usage});
         }
         break;

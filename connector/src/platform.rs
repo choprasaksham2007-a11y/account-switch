@@ -7,6 +7,10 @@ use std::{
 };
 
 mod integrations;
+mod preferences;
+pub(crate) use preferences::{open_release, set_startup, startup_enabled};
+#[cfg(any(target_os = "macos", test))]
+mod keychain;
 mod protection;
 pub use integrations::{desktop_running, open_project, pick_folder, registration_health, repair};
 #[cfg(windows)]

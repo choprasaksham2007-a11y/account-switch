@@ -58,7 +58,11 @@ pub(super) fn transform(bytes: &[u8], encrypt: bool) -> Result<Zeroizing<Vec<u8>
         Ok(copy)
     }
 }
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub(super) fn transform(bytes: &[u8], encrypt: bool) -> Result<Zeroizing<Vec<u8>>> {
+    super::keychain::transform(bytes, encrypt)
+}
+#[cfg(not(any(windows, target_os = "macos")))]
 pub(super) fn transform(_bytes: &[u8], _encrypt: bool) -> Result<Zeroizing<Vec<u8>>> {
     anyhow::bail!("Windows login protection requires Windows.")
 }

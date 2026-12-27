@@ -15,6 +15,7 @@ use uuid::Uuid;
 mod backup;
 mod history;
 mod security;
+mod subscriptions;
 mod theme;
 mod vault;
 pub(crate) mod visual;
@@ -50,6 +51,12 @@ pub struct Settings {
     widget: bool,
     #[serde(default)]
     restore_project: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    live_billing: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    hide_on_close: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    check_releases: bool,
     language: String,
     theme: String,
     rows: u8,
@@ -80,6 +87,9 @@ impl Default for Settings {
             tray: false,
             widget: false,
             restore_project: false,
+            live_billing: false,
+            hide_on_close: false,
+            check_releases: false,
             language: "system".into(),
             theme: "system".into(),
             rows: 5,
@@ -132,6 +142,22 @@ pub enum Request {
     },
     History {},
     Diagnostics {},
+    Subscription {
+        id: Uuid,
+        confirmed: bool,
+    },
+    Startup {
+        enabled: bool,
+        confirmed: bool,
+    },
+    Checkrelease {
+        confirmed: bool,
+        #[serde(default)]
+        automatic: bool,
+    },
+    Openrelease {
+        confirmed: bool,
+    },
     Repair {
         confirmed: bool,
     },
@@ -222,6 +248,14 @@ struct Account {
     email: String,
     plan: Option<String>,
     valid_until: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    snapshot_checked_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    subscription: Option<codex::billing::Subscription>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    subscription_error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    billing_attempt: Option<chrono::DateTime<Utc>>,
     active: bool,
     previous: bool,
     pinned: bool,
@@ -250,6 +284,10 @@ impl Account {
             email: field("email").context("No account email.")?,
             plan: field("plan"),
             valid_until: field("validUntil"),
+            snapshot_checked_at: field("subscriptionCheckedAt"),
+            subscription: None,
+            subscription_error: None,
+            billing_attempt: None,
             active: false,
             previous: false,
             pinned: false,
@@ -264,6 +302,7 @@ impl Account {
     fn view(&self) -> Value {
         json!({"style":self.style,"projectSet":self.project.is_some(),"id":self.id,"provider":self.provider,"name":self.name,"email":self.email,"note":self.note,
         "pinned":self.pinned,"active":self.active,"previous":self.previous,"plan":self.plan,"validUntil":self.valid_until,
+        "subscription":self.subscription,"subscriptionError":self.subscription_error,"snapshotCheckedAt":self.snapshot_checked_at,
         "usage":self.usage,"error":self.error,"updatedAt":self.updated_at})
     }
 }
@@ -275,6 +314,8 @@ struct Index {
     accounts: Vec<Account>,
     settings: Settings,
     log: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    release: Option<Value>,
 }
 impl Index {
     // Apply conservative defaults only on first use. Existing files always
@@ -301,8 +342,16 @@ impl Index {
             settings.auto_switch = false;
             settings.auto_reset = false;
         }
+        let desktop = cfg!(feature = "desktop") && !locked;
+        let mut options = serde_json::to_value(&settings).unwrap_or_default();
+        options["liveBilling"] = settings.live_billing.into();
+        options["checkReleases"] = settings.check_releases.into();
+        options["hideOnClose"] = settings.hide_on_close.into();
         json!({"version":VERSION,"platform":std::env::consts::OS,"accounts":accounts,
-               "settings":settings,"log":if locked {&[][..]} else {self.log.as_slice()}, "locked":locked,"security":self.security.view()})
+            "capabilities":{"macProtection":cfg!(target_os="macos"),"zeroOpacity":true,"billing":true,"nativeDesktop":desktop,"startup":desktop,"updates":desktop},
+            "startup":desktop && platform::startup_enabled(),
+            "release":if desktop{self.release.as_ref()}else{None},
+               "settings":options,"log":if locked {&[][..]} else {self.log.as_slice()}, "locked":locked,"security":self.security.view()})
     }
     fn event(&mut self, msg: &str) {
         self.log.insert(
@@ -390,7 +439,7 @@ impl Store {
         let path = self.root.join("index.json");
         platform::reject_links(&path)?;
         if !path.try_exists()? {
-            return Ok(Index::fresh(cfg!(windows)));
+            return Ok(Index::fresh(cfg!(any(windows, target_os = "macos"))));
         }
         ensure!(
             path.is_file() && path.metadata()?.len() < 2_000_000,
@@ -454,6 +503,13 @@ impl Store {
             account.note = old.note.clone();
             account.pinned = old.pinned;
             account.previous = old.previous;
+            account.usage = old.usage.clone();
+            account.updated_at = old.updated_at.clone();
+            if db.settings.live_billing {
+                account.subscription = old.subscription.clone();
+                account.subscription_error = old.subscription_error.clone();
+                account.billing_attempt = old.billing_attempt;
+            }
             account.style = old.style.clone();
             account.project = old.project.clone();
             self.copy_photos(old, staging.path())?;
@@ -528,6 +584,10 @@ impl Store {
     ) -> Result<Option<String>> {
         let row = db.accounts[idx].clone();
         ensure!(!row.active, "This profile is already active.");
+        ensure!(
+            row.subscription_error.as_deref() != Some("mismatch"),
+            "This saved account no longer matches its workspace. Check the login first."
+        );
         let next = self.working(&row, db.security.encrypted)?;
         let target = next.path();
         let old = db
@@ -699,6 +759,10 @@ impl Store {
                 | Request::Asset { .. }
                 | Request::Diagnostics {}
                 | Request::Companion { .. }
+                | Request::Checkrelease {
+                    automatic: true,
+                    ..
+                }
                 | Request::Refresh {
                     automatic: true,
                     ..
@@ -737,6 +801,42 @@ impl Store {
                     "registered":registered,"origin":origin,"data":true,"backup":self.backup_file().is_file(),"protected":db.security.encrypted,
                     "version":VERSION,"companion":cfg!(windows),"mac":cfg!(target_os="macos"),"hosted":false});
                 return Ok(view);
+            }
+            Request::Subscription {
+                id,
+                confirmed: true,
+            } => self.subscription(&mut db, id, true)?,
+            Request::Startup {
+                enabled,
+                confirmed: true,
+            } => {
+                ensure!(
+                    cfg!(feature = "desktop"),
+                    "Launch at login is a desktop preference."
+                );
+                platform::set_startup(enabled)?;
+                db.event(if enabled {
+                    "Launch at login enabled"
+                } else {
+                    "Launch at login disabled"
+                });
+            }
+            Request::Checkrelease {
+                confirmed: true,
+                automatic,
+            } => {
+                ensure!(
+                    cfg!(feature = "desktop") && (!automatic || db.settings.check_releases),
+                    "Release checks are off."
+                );
+                db.release = Some(crate::online::latest()?);
+            }
+            Request::Openrelease { confirmed: true } => {
+                ensure!(
+                    cfg!(feature = "desktop"),
+                    "Open the release page from the desktop edition."
+                );
+                platform::open_release()?;
             }
             Request::Repair { confirmed: true } => {
                 platform::repair()?;
@@ -793,6 +893,11 @@ impl Store {
                         "Automatic resets disabled"
                     });
                 }
+                if !settings.live_billing {
+                    for a in &mut db.accounts {
+                        a.clear_billing();
+                    }
+                }
                 db.settings = settings;
             }
             Request::Refresh { id, automatic } => {
@@ -801,6 +906,20 @@ impl Store {
                     "Background checks are disabled."
                 );
                 self.refresh(&mut db, id, true)?;
+                if db.settings.live_billing {
+                    let ids = db
+                        .accounts
+                        .iter()
+                        .filter(|a| a.provider == Provider::Codex && id.is_none_or(|i| i == a.id))
+                        .map(|a| a.id)
+                        .collect::<Vec<_>>();
+                    for item in ids {
+                        if self.subscription(&mut db, item, false).is_err() {
+                            let i = db.pos(item)?;
+                            db.accounts[i].subscription_error = Some("unavailable".into());
+                        }
+                    }
+                }
             }
             Request::Switch {
                 id,

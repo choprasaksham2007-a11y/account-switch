@@ -137,6 +137,9 @@ export function personalizePage(ui,account){
     const {el,div,span,icon,button,tool,para,titleRow,go,library,send,settings,windows,preview,profiles}=ui;
     const codex=account.provider==='codex';
     const draft={...defaultStyle,...account.style};
+    const zero=ui.state?.capabilities?.zeroOpacity===true;
+    let remembered=draft.intensity||defaultStyle.intensity;
+    if(zero&&!draft.intensity)draft.overlay=false;
     const loaded={avatar:null,wallpaper:null};
     const edits={};
     const errors=div('image-errors');
@@ -175,7 +178,7 @@ export function personalizePage(ui,account){
     }
     const title=(k,child)=>el('label','text-control',span('',t(k)),child);
     const int=el('input');
-    Object.assign(int,{type:'range',min:'1',max:'50',step:'1',name:'intensity',value:String(draft.intensity)});
+    Object.assign(int,{type:'range',min:zero?'0':'1',max:'50',step:'1',name:'intensity',value:String(draft.intensity)});
     const contrastHint=para(t('contrastHint'),'warn-text contrast-hint');
     const amount=el('output');
     int.id='image-opacity';amount.htmlFor.value=int.id;
@@ -188,6 +191,10 @@ export function personalizePage(ui,account){
     const accountName=span('clip',ui.title(account));
     accountName.title=accountName.textContent;
     const previewPane=div('image-simulation',div('preview-caption',accountName,previewLabel),backdrop);
+    if(ui.mac){
+        previewLabel.textContent=t('wallpaper');
+        backdrop.querySelector('.wall-preview-text').remove();
+    }
     const chooseAccent=button(t('extract'),async()=>{
         const src=loaded.wallpaper;
         if(!src)return;
@@ -231,12 +238,16 @@ export function personalizePage(ui,account){
         toggleOverlay.checked=draft.overlay;
         toggleOverlay.disabled=!wall||!windows;
         int.disabled=!wall||!windows;
+        // Turning the switch off remembers the user's setting. Dragging to zero
+        // explicitly saves zero on hosts that support it. Neither deletes art.
+        int.value=String(zero&&!draft.overlay?0:draft.intensity);
         int.setAttribute('aria-valuetext',int.value+'%');
-        int.style.setProperty('--filled',((Number(int.value)-1)/49*100)+'%');
+        int.style.setProperty('--filled',((Number(int.value)-Number(int.min))/(50-Number(int.min))*100)+'%');
         contrastHint.hidden=!draft.overlay||!wall||Number(int.value)<26;
         amount.value=int.value+'%';
-        backdrop.style.setProperty('--alpha',String(Number(int.value)/100));
-        backdrop.classList.toggle('layer-off',!draft.overlay);
+        backdrop.style.setProperty('--alpha',ui.mac?'1':String(Number(int.value)/100));
+        backdrop.classList.toggle('layer-off',!draft.overlay&&!ui.mac);
+        if(!ui.mac)previewLabel.textContent=draft.overlay&&wall?t('preview'):t('preview')+' · '+t('off');
         updateButtons();
     }
     async function operation(task){
@@ -281,7 +292,11 @@ export function personalizePage(ui,account){
     function flag(key){
         const box=el('input');Object.assign(box,{type:'checkbox',name:key,checked:!!draft[key],disabled:!windows});
         box.setAttribute('role','switch');
-        box.onchange=()=>{draft[key]=box.checked;renderImage();};
+        box.onchange=()=>{
+            draft[key]=box.checked;
+            if(key==='overlay'&&box.checked&&!draft.intensity)draft.intensity=remembered;
+            renderImage();
+        };
         return box;
     }
     const toggleOverlay=flag('overlay'),match=flag('matchTheme');
@@ -292,18 +307,24 @@ export function personalizePage(ui,account){
         btn.append(image,span('',t(key)),icon('check'));btn.dataset.preset=key;
         selector.append(btn);activePresets.push(btn);
     }
-    int.oninput=renderImage;color.oninput=renderImage;
+    int.oninput=()=>{
+        draft.intensity=Number(int.value);
+        if(draft.intensity>0)remembered=draft.intensity;
+        if(zero)draft.overlay=draft.intensity>0;
+        renderImage();
+    };
+    color.oninput=renderImage;
     const opacity=el('label','range-field opacity-field',
         span('',t('wallpaper')+' · '+t('intensity')),amount,int,
-        span('range-limits',span('','1%'),span('','50%')));
+        span('range-limits',span('',zero?'0% · '+t('off'):'1%'),span('','50%')));
     const avatarRow=imageControl('avatar'),wallpaperRow=imageControl('wallpaper');
-    const native=div('style-section style-native',previewPane,
+    const native=ui.mac?div('style-section style-native',previewPane,para(t('macPicture'))):div('style-section style-native',previewPane,
         labeled('overlay',toggleOverlay),opacity,contrastHint,
         !windows&&para(t('windowsOnly'),'warn-text'));
     const pictures=div('style-section style-pictures',el('h2','',t('wallpaper')),selector,
         wallpaperRow,progress,errors,para(t('photoHelp')),
         div('color-line',title('accent',color),hex,chooseAccent),
-        codex&&labeled('matchTheme',match),codex&&para(t('matchHint')));
+        codex&&!ui.mac&&labeled('matchTheme',match),codex&&!ui.mac&&para(t('matchHint')));
     const personal=div('style-section style-personal',avatarRow,
         div('name-pair',title('label',name),title('folder',folder)),suggestions,
         !ui.desktop&&codex&&labeled('slot',number),!ui.desktop&&para(t(codex?'shortcutHint':'codexOnly')));
@@ -311,7 +332,7 @@ export function personalizePage(ui,account){
     // The avatar file field precedes wallpaper for keyboard and form compatibility.
     p.append(personal,pictures);
     if(codex){
-        native.append(para(t('overlayHint')));
+        if(!ui.mac)native.append(para(t('overlayHint')));
         if(preview)native.append(para(t('fake'),'demo-note'));
     }
     renderImage();
@@ -319,7 +340,8 @@ export function personalizePage(ui,account){
         if(work||!p.isConnected||settings.privacy)return;
         const style={label:name.value.trim(),folder:folder.value.trim(),accent:validAccent(color.value),
             ...(loaded.preset?{preset:loaded.preset}:{}),
-            slot:ui.desktop?draft.slot:codex?Number(number.value):0,overlay:codex&&!!draft.overlay,intensity:Number(int.value),matchTheme:codex&&!!draft.matchTheme};
+            slot:ui.desktop?draft.slot:codex?Number(number.value):0,overlay:codex&&!!draft.overlay,
+            intensity:zero?draft.intensity:Number(int.value),matchTheme:codex&&!!draft.matchTheme};
         await send('style',{id:account.id,style,...edits},'detail');
     }
     // Wait until the pane is actually in the document, and never replace a user's

@@ -135,6 +135,10 @@ mod mac {
             .find(|p| p.is_file()))
     }
 
+    pub(in crate::platform) fn desktop_running() -> Result<bool> {
+        running("status")
+    }
+
     pub fn close_desktop(force: bool) -> Result<bool> {
         if !running("quit")? {
             return Ok(false);
@@ -175,9 +179,9 @@ mod mac {
 }
 
 #[cfg(target_os = "macos")]
-pub(super) use mac::bundled_cli;
-#[cfg(target_os = "macos")]
 pub use mac::{benchmark_discovery, close_desktop, confirm, reopen_desktop, show_message};
+#[cfg(target_os = "macos")]
+pub(super) use mac::{bundled_cli, desktop_running};
 
 // No Linux Desktop integration is advertised. Tests on Linux must not
 // inadvertently activate an account by assuming that Desktop is closed.

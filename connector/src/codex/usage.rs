@@ -1,4 +1,4 @@
-//! Quota and opt-in expiring credits. Only the installed CLI talks to OpenAI.
+//! Quota and opt-in expiring credits. Usage and redemptions use the installed CLI.
 use super::{auth::Credential, rpc::Server};
 use crate::platform::{atomic_write, reject_links};
 use anyhow::{Context, Result, anyhow, ensure};
@@ -27,7 +27,7 @@ fn snapshot<'a>(data: &'a Value, workspace: &str) -> Result<&'a Value> {
         .context("Codex did not return quota data.")
 }
 
-fn validate_user(identity: &Credential, data: &Value) -> Result<()> {
+pub(super) fn validate_user(identity: &Credential, data: &Value) -> Result<()> {
     let account = &data["account"];
     let email = account["email"]
         .as_str()

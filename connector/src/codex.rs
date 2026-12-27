@@ -4,6 +4,7 @@
 //! registry. No request from Chrome supplies a path, a token, or an RPC method.
 
 mod auth;
+pub(crate) mod billing;
 mod rpc;
 mod usage;
 

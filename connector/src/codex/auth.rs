@@ -238,6 +238,13 @@ impl Credential {
         })
     }
 
+    pub(super) fn subscription_access(&self) -> Result<Zeroizing<String>> {
+        let mut login: LoginFile = serde_json::from_slice(&self.bytes).map_err(|_| anyhow!(BAD))?;
+        Ok(Zeroizing::new(std::mem::take(
+            &mut login.tokens.access_token,
+        )))
+    }
+
     pub(super) fn public(&self) -> Value {
         json!({"key":self.key, "email":self.email,"name":self.email.split('@').next().unwrap_or("Codex"),
             "plan":self.plan.as_deref().unwrap_or("unknown"),"validUntil":self.valid_until,

@@ -214,16 +214,26 @@ footer button{flex:1}
 button.quick:hover:not(:disabled){background-color:var(--brand);color:#fff}
 .list-plan{font-size:11.5px;color:var(--sub);max-width:18%;font-weight:570}
 .bar-button{display:block;width:100%;min-width:0;text-align:left;margin-top:8px;font-weight:500}
-.active-meta{display:flex;align-items:center;flex-wrap:wrap;gap:3px 12px;margin-top:8px;font-size:11.5px;line-height:1.33;color:var(--sub);font-weight:510}
+.signal-line{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:11.5px;line-height:1.33;color:var(--sub);font-weight:510;font-variant-numeric:tabular-nums}
+.signal-line>*{max-width:100%}
+.profile:has(.list-plan) .signal-line .plan{display:none}
 .active-meta .plan{font-weight:715}
-.active-meta .clip{max-width:100%}
-.active-meta .clip+.clip:before{content:"·";margin-right:7px;color:inherit}
-@container directory (max-width:471px){
-  .active-meta{gap:3px 7px}
+.signal-line .balance-warning{display:inline-flex;align-items:center;gap:4px;color:var(--danger);font-weight:720}
+.signal-line .balance-warning .i{width:14px;height:14px}
+.billing-source{display:inline-flex;align-items:center;gap:5px;font-weight:660;color:var(--sub)}
+.billing-source:before{content:"";height:6px;width:6px;flex:none;border-radius:50%;background:currentColor}
+.billing-source.recent{color:var(--green)}
+.quota-groups{display:grid;gap:11px}
+.quota-group{min-width:0}
+.group-name{font-weight:680;font-size:12px;letter-spacing:-.015em;margin-bottom:5px}
+.quota-group+.quota-group{border-top:1px solid color-mix(in srgb,var(--sub) 24%,transparent);padding-top:9px}
+@container directory (min-width:540px){
+  .quota-groups{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 28px}
+  .quota-group+.quota-group{border:0;padding-top:0}
+  .group-name{font-size:13px;margin-bottom:7px}
 }
-@container directory (max-width:355px){
-  .active-meta{gap:3px 11px}
-  .active-meta .clip+.clip:before{content:none}
+@container directory (max-width:471px){
+  .signal-line{gap:3px 11px;font-size:11px}
 }
 
 /* Allowance windows always pair a local reset clock with the correct account.
@@ -273,6 +283,7 @@ progress.critical{color:var(--danger)}
   .percent{font-size:14px}
 }
 @container directory (max-width:324px){
+  .profile:has(.list-plan) .signal-line .plan{display:block;font-weight:685}
   .profile{padding-inline:11px}
   .profile-top,.profile-title{gap:5px}
   .profile-top .identity{gap:7px}
@@ -306,7 +317,8 @@ progress.critical{color:var(--danger)}
 @keyframes enterProfile{from{transform:translateY(3px);opacity:.7}}
 [data-frost=true] .hero .bars{background:color-mix(in srgb,#041915 var(--glass),transparent);backdrop-filter:blur(var(--blur));padding:9px;border-radius:10px;margin:-4px}
 [data-layout=compact] .profile{padding-block:8px}
-[data-layout=compact] .profile:not(.active) .sub,[data-layout=compact] .active-meta{display:none}
+[data-layout=compact] .profile:not(.active) .sub{display:none}
+[data-layout=compact] .profile .signal-line{margin-top:5px;font-size:11px}
 [data-layout=compact] .profile .bars{gap:3px}
 [data-layout=compact] .profile .bar-button{margin-top:6px}
 [data-layout=compact] .profile:not(.active) .avatar{width:29px;height:29px}
@@ -336,8 +348,9 @@ progress.critical{color:var(--danger)}
   .hero .avatar{height:49px;width:49px;font-size:16px}
   .hero .bar-button{margin-top:clamp(26px,7cqw,66px)}
   .hero .active-meta{margin-top:18px;font-size:12.5px}
-  .profile .active-meta{gap:4px 14px}
-  .active-meta .clip+.clip:before{margin-right:14px}
+  .profile .signal-line{gap:4px 16px}
+  .profile:not(.hero) .signal-line{margin-top:10px;font-size:12px}
+  .profile .signal-line .clip:not(.plan)+.clip:before,.profile .active-meta .plan+.clip:before{content:"·";margin-right:16px;color:inherit}
   .profile+.profile{margin-top:14px}
   .hero .bars,.profile:not(.active) .bars{grid-template-columns:repeat(auto-fit,minmax(186px,1fr));column-gap:clamp(20px,6cqw,52px)}
   .profile:not(.active) .bars .gauge,.hero .bars .gauge{grid-template-columns:max-content minmax(0,1fr) max-content;column-gap:9px;row-gap:5px;font-size:13px}
@@ -372,6 +385,7 @@ progress.critical{color:var(--danger)}
 .manage-row .selected-dot{margin-inline:4px}
 .grip{color:var(--sub);cursor:grab;padding:6px 0;display:flex}
 .manage-row.over{box-shadow:0 2px 0 var(--brand)}
+.reorder-hint{margin-top:4px}
 .detail-head{margin-block:3px 18px}
 .detail-head .avatar, dialog .avatar{width:40px;height:40px}
 .detail-head .name,dialog .name{font-size:16px}
@@ -380,6 +394,20 @@ progress.critical{color:var(--danger)}
 .line{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:6px 0;font-size:13px}
 .line .value{font-weight:600;overflow-wrap:anywhere;text-align:right}
 .facts .hint{margin:4px 0}
+.billing-panel{margin:0 0 18px;padding:13px 15px;border-radius:12px;background:var(--soft-surface)}
+.billing-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:7px}
+.billing-head h3{font-size:15px;min-width:min(100%,115px)}
+.billing-head :is(.billing-source,.snapshot-label){font-size:12px}
+.billing-head .snapshot-label{color:var(--sub)}
+.billing-panel .line{padding:4px 0}
+.billing-panel .line,.billing-panel .value,.preference>.grow{overflow-wrap:anywhere}
+.billing-panel .hint{margin-top:6px}
+.billing-panel.needs-review{box-shadow:0 0 0 1px var(--danger)}
+.billing-error{color:var(--danger);font-size:13px;margin-top:8px}
+.request-billing{margin:6px 0 -3px;padding-inline:0}
+.recover-login{display:flex;margin-top:8px;font-size:12.5px;min-height:32px;padding:6px 10px;color:var(--accent)}
+.release-settings .button-pair{margin:6px 0 12px}
+.release-settings .check-release{padding-inline:0}
 .editor{display:flex;gap:8px;margin-top:8px}
 .edit-note{min-width:0;flex:1;padding:8px 10px}
 .segmented{display:flex;background:var(--faint);border-radius:10px;gap:3px;padding:3px;margin:8px 0 20px}
@@ -403,7 +431,7 @@ progress.critical{color:var(--danger)}
 
 .health,.folder-chip{display:inline-flex;align-items:center;gap:5px;min-width:0;font-size:11px;font-weight:600;line-height:1.4;border-radius:5px;padding:3px 7px;background:var(--faint);color:var(--sub)}
 .health.ready{color:var(--green);background:color-mix(in srgb,var(--green) 10%,var(--panel))}
-.health.error,.health.exhausted,.health.expired{background:var(--rose);color:var(--danger)}
+.health.error,.health.exhausted,.health.expired,.health.billingInactive{background:var(--rose);color:var(--danger)}
 .profile-top .health{max-width:108px;text-align:center;font-size:11.5px}
 @container directory (max-width:439px){
   .profile-top:has(.health){flex-wrap:wrap;row-gap:6px}
@@ -448,6 +476,7 @@ dialog .identity{padding:12px 13px;background:var(--soft-surface);border-radius:
 .switch-remaining{display:block;margin-block:16px;font-variant-numeric:tabular-nums;font-size:16px;font-weight:640;color:var(--accent)}
 .alert{display:flex;gap:9px;align-items:center;padding:9px 12px;overflow-wrap:anywhere;background:var(--rose);color:var(--danger);font-size:12.5px;flex:none}
 .alert .grow{max-height:84px;overflow:auto}
+.alert .grow:has(.recover-login){max-height:min(33dvh,150px)}
 .alert.notice{background:var(--soft);color:var(--ink)}
 #message{position:absolute;bottom:16px;left:12px;right:12px;pointer-events:none;z-index:15;text-align:center}
 body:has(main>footer) #message{bottom:68px}
@@ -518,7 +547,6 @@ body:has(main>footer) #message{bottom:68px}
 .opacity-field input::-webkit-slider-thumb{appearance:none;width:19px;height:19px;border-radius:50%;margin-top:-6px;background:var(--green);border:3px solid var(--panel);box-shadow:0 0 0 1px var(--green),0 2px 6px #0b261827}
 .range-limits{grid-column:1/-1;display:flex;justify-content:space-between;color:var(--sub);font-size:11.5px;font-weight:555}
 .contrast-hint:not([hidden]){margin:4px 0 10px;font-size:12px;line-height:1.45}
-.layer-off .style-photo{opacity:0}
 .lock-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
 .lock-mark{display:flex;align-items:center;justify-content:center;width:72px;height:72px;border-radius:24px;background:var(--soft);color:var(--accent)}
 .lock-mark .i{width:35px;height:35px}

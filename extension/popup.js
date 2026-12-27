@@ -1,7 +1,7 @@
 import {setLanguage,t} from './locale.js';
 import {demoState,simulate} from './demo.js';
 import {installer} from './release.js';
-import {rankAccounts,health} from './insights.js';
+import {rankAccounts,health,freshSubscription} from './insights.js';
 import {photoLibrary,personalizePage,validAccent} from './photos.js';
 import {countdownText,countdownNode,trendViews} from './trends.js';
 import {vaultViews} from './vault.js';
@@ -14,9 +14,10 @@ const defaults={
 };
 const nextDefaults={layout:'comfortable',privacy:false,blur:0,glass:0,quick:false,autoSwitch:false,
     tray:false,widget:false,restoreProject:false,autoUpdate:false};
-// This bridge is injected only by the packaged Windows app.
+// The packaged desktop apps provide their own bridge.
 const desktop=typeof globalThis.accountSwitchDesktop?.sendMessage==='function';
 const extension=desktop?globalThis.accountSwitchDesktop:globalThis.chrome?.runtime;
+const onMac=/^(mac|macos)/i.test(navigator.userAgentData?.platform || navigator.platform || '');
 const opts=new URLSearchParams(location.search);
 const modeView=desktop?'dashboard':opts.get('view');
 const sideMode=!desktop&&(modeView==='side'||location.pathname.endsWith('/side.html'));
@@ -30,11 +31,16 @@ if(shortcut||location.hash){
 const large=matchMedia('(min-width:780px)');
 const wide=()=>large.matches&&!sideMode;
 const featureSet=()=>!!(state&&(demo||/^(?:[1-9]\d*\.\d+|0\.(?:[2-9]|[1-9]\d+))\./.test(state.version||'')));
-const windowsBuild=()=>!!(featureSet()&&(demo||state?.platform==='windows'));
+const macBuild=()=>state?.platform==='macos'||((!state||demo)&&onMac);
+const windowsBuild=()=>!!(featureSet()&&((demo&&!macBuild())||state?.platform==='windows'));
+const nativeDesktop=()=>desktop&&!!state?.capabilities?.nativeDesktop;
+const canLaunch=()=>windowsBuild()||macBuild()&&!!state?.capabilities?.billing;
+const billingAvailable=()=>!!state?.capabilities?.billing;
+const hasUpdate=()=>!!(state?.updateAvailable||nativeDesktop()&&state.release?.newer);
 const providers={codex:'Codex',antigravity:'Antigravity'};
 let demo=new URLSearchParams(location.search).get('demo')==='1';
 const isolatedDemo=desktop&&demo;
-let state=demo?demoState({...defaults,...nextDefaults}):null;
+let state=demo?demoState({...defaults,...nextDefaults},desktop):null;
 let groupFilter='',recentHistory=null,historyToken=0,sessionGeneration=0;
 let auxLoading=false,switchFlash=false;
 const chartSettings={id:'',window:'five',scale:'day'};
@@ -48,6 +54,10 @@ const getAccount=id=>accounts().find(a=>a.id===id);
 const title=a=>prefs().privacy?t('masked')+' '+(accounts().findIndex(x=>x.id===a.id)+1):a.style?.label?.trim()||a.note?.trim()||a.name||a.email||providers[a.provider];
 // A fresh null date means the latest snapshot has no expiry to display.
 const validUntil=a=>a.usage?.validUntil===undefined?a.validUntil:a.usage.validUntil;
+const snapshotAt=a=>a.usage?.subscriptionCheckedAt??a.snapshotCheckedAt;
+const billingOn=()=>billingAvailable()&&prefs().liveBilling===true;
+const subscription=a=>a.provider==='codex'&&billingOn()&&a.subscription&&typeof a.subscription.active==='boolean'?a.subscription:null;
+const planFor=a=>subscription(a)?.plan||a.usage?.plan||a.plan;
 const providerName=a=>providers[a.provider]||a.provider;
 const activeFor=p=>accounts().find(a=>a.provider===p && a.active);
 const sameGroup=a=>accounts().filter(b=>b.provider===a.provider);
@@ -124,7 +134,7 @@ function demoBadge(){
     return badge;
 }
 function edition(){
-    return desktop&&el('small','edition','Windows');
+    return desktop&&el('small','edition',macBuild()?'macOS':'Windows');
 }
 function workspaceNav(){
     const open=destination=>{
@@ -144,7 +154,7 @@ function workspaceNav(){
             node.classList.add('current');
             node.setAttribute('aria-current','page');
         }
-        if(route==='settings'&&state.updateAvailable)node.classList.add('new');
+        if(route==='settings'&&hasUpdate())node.classList.add('new');
         return node;
     };
     return el('nav','workspace-nav',
@@ -163,7 +173,7 @@ function brandHeader(controls=true){
         !desktop&&board&&!demo&&tool('sidePanel',()=>route('openside'),'panel'),
         !desktop&&upgraded&&!board&&!demo&&tool('openDashboard',()=>route('dashboard'),'expand','open-board'),
         privacy,controls&&tool('refresh',()=>send('refresh'),'refresh'),
-        controls&&!board&&tool('settings',()=>go('settings'),'settings',state?.updateAvailable?'new':''),
+        controls&&!board&&tool('settings',()=>go('settings'),'settings',hasUpdate()?'new':''),
         controls&&state?.security?.pin&&tool('lock',lockNow,'lock'),
         board&&accounts().length>0&&button(t('add'),()=>go('add'),'plus','primary'));
 }
@@ -215,7 +225,7 @@ function enterDemo(){
     demo=true;sampleSwitchPrefs={};
     clearPrivate();
     const {theme,language}=prefs();
-    state=demoState({...defaults,...nextDefaults,...desktop&&{theme,language}});
+    state=demoState({...defaults,...nextDefaults,...desktop&&{theme,language}},desktop);
     query='';scroll=0;listPage=0;
     go('home');
 }
@@ -338,8 +348,12 @@ async function send(op,fields={},next=null,quiet=false){
                 if(op==='status'&&quiet)return;
             }
             // The normal first-run screen explains how to install the missing host.
-            if(!(disconnected&&op==='status'&&root.querySelector('.boot')))
-                visibleError=response?.error||t('failed');
+            if(!(disconnected&&op==='status'&&root.querySelector('.boot'))){
+                if(op==='subscription')visibleError=billingError(response?.error);
+                else if(op==='checkrelease'||op==='openrelease')visibleError=t('releaseFailed');
+                else if(op==='startup')visibleError=t('startupFailed');
+                else visibleError=response?.error||t('failed');
+            }
         }else{
             visibleError='';
             if(op==='wipe'&&!demo){
@@ -380,7 +394,7 @@ async function send(op,fields={},next=null,quiet=false){
             }
             else if(op==='switch'&&state?.message)visibleNotice=state.message;
             else if(response.message||state?.message)toast(response.message||state.message);
-            else if(['style','backup','security','project','repair','companion'].includes(op))toast(t('saved'));
+            else if(['style','backup','security','project','repair','companion','startup'].includes(op))toast(t('saved'));
             else if(op==='switch'&&!demo){
                 const elapsed=performance.now()-requestedAt;
                 const short=elapsed<1000;
@@ -505,7 +519,7 @@ function switchProfile(a,requireConfirmation=false){
         return send('switch',{id:a.id,confirmed:true,force:false,verify:true},'home');
     confirmAction({heading:t('switchTo'),custom:identity(a),body:t(codex?'restart':'agSwitch'),accept:t('switchAct'),force:codex,
         verify:codex&&state.version!=='0.1.0',
-        launch:codex&&windowsBuild(),
+        launch:codex&&canLaunch(),
         confirm:(force,verify,launch)=>send('switch',{id:a.id,confirmed:true,force,...(verify?{verify:true}:{}),...(launch?{launch:true}:{})},'home')});
 }
 function removeProfile(a){
@@ -536,9 +550,9 @@ function welcome(){
         div('pane welcome',
             div('onboard-scene',img('assets/grove.jpg',352,154),img('setup.svg',352,154)),
             el('h2','',t(setupStarted?'setupTitle':'title')),
-            para(t(setupStarted?(local?'localHint':'setupHint'):'intro'),'intro'),
+            para(t(setupStarted?(macBuild()?'macSetup':local?'localHint':'setupHint'):'intro'),'intro'),
             button(t(setupStarted?'retry':'connect'),setupStarted?retry:action,setupStarted?'refresh':'download','primary full'),
-            !setupStarted&&div('privacy',icon('privacy'),para(t(local?'privateSetup':'setup'))),
+            !setupStarted&&div('privacy',icon('privacy'),para(t(macBuild()?'macSetup':local?'privateSetup':'setup'))),
             div('onboard-actions',
                 button(t(setupStarted?'redownload':'retry'),setupStarted?action:retry,'','link'),
                 span('divider'),button(t('tryDemo'),enterDemo,'','link'))
@@ -587,8 +601,14 @@ function gauge(n,windowKey,when){
 function quota(a,expanded=false){
     const u=a.usage||{};
     const five=expanded||prefs().showFive||!Number.isFinite(u.weekly);
-    const bars=div('bars',five&&gauge(u.five,'remaining5',u.resetFive),gauge(u.weekly,'remaining7',u.resetWeekly),
-        gauge(u.thirty,'remaining30',u.resetThirty));
+    const grouped=a.provider==='antigravity'&&!expanded&&Array.isArray(u.groups)&&u.groups.length;
+    const bars=grouped?div('quota-groups'):div('bars',five&&gauge(u.five,'remaining5',u.resetFive),
+        gauge(u.weekly,'remaining7',u.resetWeekly),gauge(u.thirty,'remaining30',u.resetThirty));
+    // Named model groups have independent limits and reset times. Combining
+    // them into a single percentage could make an exhausted model look ready.
+    if(grouped)for(const group of u.groups){
+        bars.append(div('quota-group',clip(group.name,'group-name'),quota({usage:group})));
+    }
     if(!bars.childElementCount)bars.append(span('unavailable',icon('info'),t('unavailable')));
     if(a.error&&bars.querySelector('progress')){
         const warning=span('stale',icon('warning'),t('stale'));
@@ -607,8 +627,9 @@ function providerTitle(service,count=sameGroup({provider:service}).length){
 }
 function wallpaperButton(a){
     const codex=a.provider==='codex';
-    const enabled=codex&&windowsBuild()&&a.style?.overlay&&a.style?.hasWallpaper;
-    const level=enabled&&Number.isFinite(a.style.intensity)?a.style.intensity+'%':'';
+    const hasImage=codex&&windowsBuild()&&a.style?.hasWallpaper;
+    const level=hasImage&&Number.isFinite(a.style.intensity)?
+        (a.style.overlay?a.style.intensity+'%':state.capabilities?.zeroOpacity?'0%':''):'';
     const label=t('personalize')+(codex&&a.active?'':' · '+title(a));
     const open=()=>{originPage='home';accountId=a.id;go('personalize');};
     const node=button('',open,'paint','wallpaper-action');
@@ -620,8 +641,57 @@ function wallpaperButton(a){
     if(level)node.append(span('saved-opacity',level));
     return node;
 }
+function billingError(code){
+    if(typeof code==='string'&&code.startsWith('A subscription check just ran.'))return t('billingCooldown');
+    const key={signin:'billingSignIn',forbidden:'billingDenied',rateLimited:'billingLimited',
+        invalid:'billingInvalid',mismatch:'identityDrift'}[code];
+    return t(typeof key==='string'?key:'billingFailed');
+}
+function billingSource(a){
+    const record=subscription(a);
+    const node=span('billing-source');
+    node.dataset.checkedAt=record.checkedAt||'';
+    node.dataset.failed=String(!!a.subscriptionError);
+    refreshSource(node);
+    return node;
+}
+function refreshSource(node){
+    const live=node.dataset.failed!=='true'&&freshSubscription(node.dataset.checkedAt);
+    const caption=t(live?'billingFresh':'billingCached');
+    if(node.textContent===caption)return;
+    node.textContent=caption;
+    node.classList.toggle('recent',live);
+    node.title=t('checked')+' · '+date(node.dataset.checkedAt);
+}
+function accountSignals(a){
+    if(prefs().privacy||a.provider!=='codex')return null;
+    const record=subscription(a),plan=planFor(a),u=a.usage||{},items=[];
+    if(plan)items.push(clip(plan,'plan'));
+    if(record){
+        const expiry=date(record.validUntil,'date');
+        const term=record.willRenew===true?'renews':
+            record.willRenew===false?'ends':'valid';
+        if(record.delinquent===true)items.push(span('balance-warning',icon('warning'),t('billingDue')));
+        if(!record.active){
+            if(a.active)items.push(clip(t('billingInactive'),'balance-warning'));
+        }else if(expiry!=='—')items.push(clip(t(term)+' '+expiry,'term'));
+        else if(record.willRenew!=null)items.push(clip(t(record.willRenew?'autoRenewOn':'autoRenewOff'),'term'));
+        items.push(billingSource(a));
+    }else{
+        const until=validUntil(a);
+        if(date(until,'date')!=='—'){
+            const expiry=clip(t('valid')+' '+date(until,'date'),'term');
+            expiry.title=expiry.textContent+'. '+t('asOfLogin')+(snapshotAt(a)?' · '+date(snapshotAt(a)):'');
+            items.push(expiry);
+        }
+        if(billingOn()&&a.subscriptionError)items.push(clip(t('billingMissing'),'balance-warning'));
+    }
+    if(u.credits!=null)items.push(clip(t('credits')+' '+u.credits,'balance'));
+    if(u.resets!=null)items.push(clip(t('resetCount')+' '+u.resets,'reset-bank'));
+    return items.length?div('signal-line'+(a.active?' active-meta':''),...items):null;
+}
 function profileRow(a){
-    const plan=a.usage?.plan||a.plan;
+    const plan=planFor(a);
     const upgraded=featureSet(),hidden=prefs().privacy;
     const hero=upgraded&&a.provider==='codex'&&a.active;
     const item=div('profile'+(a.active?' active':'')+(hero?' hero':'')+(a.provider==='antigravity'?' alternate':''));
@@ -643,12 +713,12 @@ function profileRow(a){
     const top=div('profile-top',info);
     if(upgraded&&!a.active){
         const flag=health(a);
-        if(flag!=='ready'&&!a.error&&flag!=='unknown')top.append(span('health '+flag,t(flag)));
+        if(flag!=='ready'&&(!a.error||flag==='billingInactive')&&flag!=='unknown')top.append(span('health '+flag,t(flag)));
         if(flag==='ready'&&plan&&!hidden)top.append(clip(plan,'list-plan'));
     }
     if(upgraded&&!hidden)top.append(wallpaperButton(a));
     if(a.active){
-        if(hero&&wide()&&windowsBuild()&&!demo)
+        if(hero&&wide()&&canLaunch()&&!demo)
             top.append(tool('launch',()=>send('launch',{id:a.id}),'external','hero-launch'));
         if(!upgraded||hidden)top.append(tool('account',()=>detail(a),'info','profile-info'));
     }else{
@@ -659,19 +729,8 @@ function profileRow(a){
     action.title=t('account')+' · '+title(a);
     action.append(span('sr-only',action.title),quota(a));
     item.append(top,action);
-    if(a.active){
-        const data=[];
-        if(plan&&!hidden)data.push(clip(plan,'plan'));
-        const until=validUntil(a);
-        if(until){
-            const expiration=clip(t('valid')+' '+date(until,'date'));
-            expiration.title=expiration.textContent+'. '+t('asOfLogin');
-            data.push(expiration);
-        }
-        if(a.usage?.credits!=null)data.push(clip(t('credits')+' '+a.usage.credits));
-        if(a.usage?.resets!=null)data.push(clip(t('resetCount')+' '+a.usage.resets));
-        if(data.length)item.append(div('active-meta',...data));
-    }
+    const signals=accountSignals(a);
+    if(signals)item.append(signals);
     return item;
 }
 function rowsFor(container,pager){
@@ -762,11 +821,17 @@ function dashboard(){
     return [brandHeader(),toolbar,list,pager,footer];
 }
 
-function move(a,b){
-    if(b&&a.id!==b.id&&a.provider===b.provider)send('move',{id:a.id,to:b.id});
+async function move(a,b){
+    if(!b||a.id===b.id||a.provider!==b.provider||pending)return;
+    await send('move',{id:a.id,to:b.id});
+    if(page==='manage'&&!state?.locked){
+        const row=[...root.querySelectorAll('.manage-row')].find(el=>el.dataset.account===a.id);
+        row?.querySelector('.manage-profile')?.focus({preventScroll:true});
+        row?.scrollIntoView({block:'nearest'});
+    }
 }
 function managePage(){
-    const pane=div('pane inset',para(t('manageHint')));
+    const pane=div('pane inset',para(t('manageHint')),para(t('sortHint'),'hint reorder-hint'));
     for(const provider of Object.keys(providers)){
         const list=accounts().filter(a=>a.provider===provider);
         if(!list.length)continue;
@@ -776,11 +841,18 @@ function managePage(){
             grip.title=t('drag');grip.draggable=true;
             const choose=button('',()=>detail(a),'','manage-profile');
             choose.append(identity(a));
+            choose.setAttribute('aria-keyshortcuts','Alt+ArrowUp Alt+ArrowDown');
+            choose.onkeydown=e=>{
+                if(!e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!['ArrowUp','ArrowDown'].includes(e.key))return;
+                e.preventDefault();
+                move(a,list[i+(e.key==='ArrowUp'?-1:1)]);
+            };
             const pin=tool(a.pinned?'unpin':'pin',()=>send('pin',{id:a.id,pinned:!a.pinned}),'pin',a.pinned?'pinned':'');
             const up=tool('up',()=>move(a,list[i-1]),'moveUp');
             const down=tool('down',()=>move(a,list[i+1]),'moveDown');
             up.disabled=!i;down.disabled=i===list.length-1;
             const row=div('manage-row',grip,choose,a.active&&span('dot selected-dot'),pin,up,down);
+            row.dataset.account=a.id;
             grip.ondragstart=e=>{dragFrom=a;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','Account Switch');};
             grip.ondragend=()=>{dragFrom=null;pane.querySelectorAll('.over').forEach(n=>n.classList.remove('over'));};
             row.ondragover=e=>{if(dragFrom&&dragFrom.provider===provider&&a!==dragFrom){e.preventDefault();row.classList.add('over');}};
@@ -793,13 +865,59 @@ function managePage(){
     return [titleRow(t('manageTitle'),()=>go('home')),pane,
         el('footer','',button(t('add'),()=>go('add'),'plus','primary grow'))];
 }
+function consentFor(provider){
+    const settings=prefs();
+    return [t('consent'),settings.monitor&&t(desktop?'desktopMonitorConsent':'monitorConsent'),
+        provider==='codex'&&billingOn()&&t('billingConsent'),
+        settings.autoReset&&provider==='codex'&&t('spendIntro')].filter(Boolean).join('\n\n');
+}
+function loginDiffers(error){
+    return /current codex login does not match|different login detected|login changed outside|current account changed|different sign-in for this user/i.test(error||'');
+}
+function registerCurrent(){
+    return button(t('register'),()=>confirmAction({heading:t('register')+' · Codex',
+        body:t('reviewLogin')+'\n\n'+consentFor('codex'),accept:t('register'),
+        confirm:()=>send('register',{provider:'codex',confirmed:true},'home')}),'laptop','secondary recover-login');
+}
+function subscriptionPanel(a){
+    if(prefs().privacy||a.provider!=='codex'||!billingAvailable())return null;
+    const active=billingOn(),record=subscription(a),error=active&&a.subscriptionError;
+    const checked=snapshotAt(a),expiry=validUntil(a);
+    const panel=el('section','billing-panel',
+        div('billing-head',el('h3','grow',t('subscription')),record?billingSource(a):
+            span('snapshot-label',t(expiry||checked?'loginSnapshot':'unknown'))));
+    if(record){
+        panel.append(label('accountState',t(record.active?'billingActive':'billingInactive')));
+        if(record.validUntil)panel.append(label('valid',date(record.validUntil,'date')));
+        panel.append(label('renewal',t(record.willRenew==null?'notReported':record.willRenew?'autoRenewOn':'autoRenewOff')),
+            label('paymentPastDue',t(record.delinquent==null?'notReported':record.delinquent?'yes':'no')),
+            label('checked',date(record.checkedAt)));
+        if(record.delinquent===true)panel.classList.add('needs-review');
+    }else{
+        if(expiry)panel.append(label('valid',date(expiry,'date')));
+        if(checked)panel.append(label('checked',date(checked)));
+        if(expiry||checked)panel.append(para(t('asOfLogin')));
+    }
+    if(error)panel.append(para(billingError(error),'billing-error'));
+    if(active){
+        const read=()=>send('subscription',{id:a.id,confirmed:true});
+        const run=()=>root.querySelector('.pane[data-edited=true]')?
+            confirmAction({heading:t('discard'),body:t('discardDraft'),accept:t('discard'),danger:true,confirm:read}):read();
+        panel.append(button(t('refreshBilling'),run,'refresh','link request-billing'));
+    }else{
+        panel.append(para(t('billingOptIn')));
+    }
+    return panel;
+}
 function detailPage(){
     const a=getAccount(accountId);
     if(!a){page='home';return dashboard();}
-    const u=a.usage||{}, plan=u.plan||a.plan, valid=validUntil(a);
+    const u=a.usage||{}, plan=planFor(a), valid=validUntil(a);
+    const mismatch=a.provider==='codex'&&(loginDiffers(a.error)||billingOn()&&a.subscriptionError==='mismatch');
     const pin=tool(a.pinned?'unpin':'pin',()=>send('pin',{id:a.id,pinned:!a.pinned}),'pin',a.pinned?'pinned':'');
     const detail=div('pane inset',div('detail-head',identity(a),pin,tool('refresh',()=>send('refresh',{id:a.id}),'refresh')),
-        a.error&&alertBox(prefs().privacy?t('error'):a.error),
+        a.error&&alertBox(prefs().privacy?t('error'):mismatch?t('identityDrift'):a.error),
+        mismatch&&!prefs().privacy&&registerCurrent(),
         u.warning&&alertBox(prefs().privacy?t('notice'):u.warning,'notice'),
         div('section-title',el('h2','',providerName(a)),a.active&&span('live',span('dot'),t('active')),span('rule')));
     if(featureSet()){
@@ -815,11 +933,15 @@ function detailPage(){
     if(u.groups?.length){
         for(const group of u.groups) detail.append(el('h3','',group.name),quota({usage:group},true));
     }else detail.append(quota(a,true));
+    const subscriptionView=subscriptionPanel(a),privateMode=prefs().privacy;
+    const showSnapshot=!privateMode&&!subscriptionView&&valid;
     detail.append(div('facts',
-        label('updated',date(a.updatedAt)),plan&&label('plan',plan),u.credits!=null&&label('credits',u.credits),
-        u.resets!=null&&label('resetCount',String(u.resets)),valid&&label('valid',date(valid,'date')),
-        valid&&u.subscriptionCheckedAt&&label('checked',date(u.subscriptionCheckedAt)),
-        valid&&para(t('asOfLogin'))));
+        label('updated',date(a.updatedAt)),!privateMode&&plan&&label('plan',plan),
+        !privateMode&&u.credits!=null&&label('credits',u.credits),
+        u.resets!=null&&label('resetCount',String(u.resets)),showSnapshot&&label('valid',date(valid,'date')),
+        showSnapshot&&snapshotAt(a)&&label('checked',date(snapshotAt(a))),
+        showSnapshot&&para(t('asOfLogin'))));
+    if(subscriptionView)detail.append(subscriptionView);
     const input=el('input','edit-note');
     Object.assign(input,{value:a.note||'',placeholder:t('noteHint'),autocomplete:'off'});
     // Native notes are bounded in Unicode code points, not UTF-16 units.
@@ -845,15 +967,13 @@ function detailPage(){
         }
     }
     return [titleRow(t('account'),()=>go(originPage)),detail,
-        a.active&&a.provider==='codex'&&windowsBuild()&&!demo&&el('footer','',button(t('launch'),()=>send('launch',{id:a.id}),'external','primary')),
+        a.active&&a.provider==='codex'&&canLaunch()&&!demo&&el('footer','',button(t('launch'),()=>send('launch',{id:a.id}),'external','primary')),
         !a.active&&el('footer','',
         button(t('remove'),()=>removeProfile(a),'trash','delete'),button(t('switchAct'),()=>switchProfile(a),'switch','primary'))];
 }
 function addPage(){
     const group=div('segmented');
-    const settings=prefs();
-    const consent=[t('consent'),settings.monitor&&t(desktop?'desktopMonitorConsent':'monitorConsent'),
-        settings.autoReset&&mode==='codex'&&t('spendIntro')].filter(Boolean).join('\n\n');
+    const consent=consentFor(mode);
     for(const [provider,name] of Object.entries(providers)){
         const control=button(name,()=>{mode=provider;draw();},'','grow');
         control.setAttribute('aria-pressed',String(mode===provider));
@@ -895,6 +1015,12 @@ async function change(key,value){
         restore();
     }
     if(key==='monitor'&&!value){settings.autoReset=false;if(featureSet())settings.autoSwitch=false;}
+    if(key==='tray'&&!value&&settings.hideOnClose)settings.hideOnClose=false;
+    if((key==='liveBilling'||key==='checkReleases')&&value){
+        draw();restore();
+        confirmAction({heading:t(key),body:t(key==='liveBilling'?'billingConsent':'checkConsent'),accept:t('turnOn'),confirm:apply});
+        return;
+    }
     if((key==='quick'||key==='autoSwitch')&&value){
         draw();restore();
         confirmAction({heading:t(key),body:t(riskNotice(key)),accept:t('turnOn'),confirm:apply});
@@ -927,7 +1053,7 @@ async function change(key,value){
     }
     await apply();
 }
-function pref(key,options,disabled=false){
+function pref(key,options,disabled=false,caption=key){
     const v=prefs()[key];
     const input=el(options?'select':'input');
     if(options){
@@ -941,7 +1067,7 @@ function pref(key,options,disabled=false){
     }
     input.name=key;input.disabled=disabled;
     input.onchange=()=>change(key,options?(typeof v==='number'?Number(input.value):input.value):input.checked);
-    return el('label','preference',span('grow',t(key)),input);
+    return el('label','preference',span('grow',t(caption)),input);
 }
 function slider(key,max,suffix){
     const input=el('input'),out=el('output');
@@ -951,12 +1077,43 @@ function slider(key,max,suffix){
     input.onchange=()=>change(key,Number(input.value));
     return el('label','range-field',span('',t(key)),input,out);
 }
+function startupControl(){
+    if(!nativeDesktop()||!state.capabilities.startup)return null;
+    const enabled=state.startup===true;
+    const toggle=el('input');
+    Object.assign(toggle,{name:'startup',checked:enabled,type:'checkbox'});
+    toggle.setAttribute('role','switch');
+    toggle.onchange=()=>{
+        const desired=toggle.checked;
+        toggle.checked=enabled;
+        confirmAction({heading:t('startup'),body:t(desired?'startupEnable':'startupDisable'),
+            accept:t(desired?'turnOn':'off'),confirm:()=>send('startup',{enabled:desired,confirmed:true})});
+    };
+    return el('label','preference',span('grow',t('startup')),toggle);
+}
+function releaseControls(){
+    if(!nativeDesktop()||!state.capabilities.updates)return null;
+    const release=state.release;
+    const valid=release&&/^\d+\.\d+\.\d+$/.test(release.version);
+    const box=div('release-settings',pref('checkReleases'),para(t('checkConsent')));
+    if(valid){
+        box.append(label('latestRelease','v'+release.version),
+            label('updated',date(release.checkedAt)));
+    }
+    box.append(div('button-pair',
+        button(t('update'),()=>send('checkrelease',{confirmed:true}),'refresh','link check-release'),
+        valid&&release.newer===true&&button(t('openRelease'),()=>send('openrelease',{confirmed:true}),'external','secondary open-release')));
+    return box;
+}
 function settingsPage(){
     const settings=prefs();
     const levels={0:t('off')};
     for(let i=1;i<=99;i++)levels[i]=i+'%';
     const update=state.updateAvailable?'updateAvailable':'update';
     const section=k=>el('h2','section-label',t(k));
+    const native=nativeDesktop(),mac=macBuild();
+    const trayAvailable=mac||settings.tray;
+    const quotaWindows={five:t('five'),weekly:t('weekly')};
     const pane=div('pane inset settings',
         section('display'),
         pref('theme',{system:t('system'),light:t('light'),dark:t('dark')}),
@@ -966,9 +1123,9 @@ function settingsPage(){
         featureSet()&&pref('privacy'),featureSet()&&para(t('privacyHint')),
         featureSet()&&slider('glass',60,'%'),featureSet()&&slider('blur',24,'px'),
         pref('rows',{3:3,5:5,8:8}),pref('showFive'),
-        ...desktop?[]:[pref('badge'),pref('window',{five:t('five'),weekly:t('weekly')}),para(t('fallback'))],
+        ...desktop?[]:[pref('badge'),pref('window',quotaWindows),para(t('fallback'))],
         state.version!=='0.1.0'&&section('switchPreferences'),
-        state.version!=='0.1.0'&&switchPreference('verify'),windowsBuild()&&switchPreference('launch'),
+        state.version!=='0.1.0'&&switchPreference('verify'),canLaunch()&&switchPreference('launch'),
         featureSet()&&switchPreference('delay'),featureSet()&&para(t(desktop?'desktopSwitchHint':'switchHint')),
         ...featureSet()&&!desktop?[section('shortcuts'),para(t('shortcutHint')),
             el('code','hotkeys','chrome://extensions/shortcuts'),para(t('shortcutTip'))]:[],
@@ -976,25 +1133,33 @@ function settingsPage(){
         section('automation'),
         pref('monitor'),para(t(desktop?'desktopMonitor':'monitorHint')),
         !desktop&&pref('low',levels,!settings.monitor),
+        billingAvailable()&&pref('liveBilling'),billingAvailable()&&para(t('billingConsent')),
         featureSet()&&pref('autoSwitch',null,!settings.monitor),featureSet()&&para(t(riskNotice('autoSwitch'))),
         pref('autoReset',null,!settings.monitor),para(t('spendIntro')),
         button(t('log'),()=>go('log'),'log','link menu'),
         featureSet()&&section('security'),
         featureSet()&&button(t('security'),()=>go('security'),'lock','secondary full'),
         featureSet()&&button(t('guide'),()=>go('guide'),'group','link menu'),
-        windowsBuild()&&section('desktop'),
+        (windowsBuild()||native)&&section(mac?'menuBar':'desktop'),
+        startupControl(),
+        windowsBuild()&&pref('tray',null,demo&&!native),
+        native&&!mac&&pref('hideOnClose',null,!settings.tray),
+        native&&pref('badge',null,!trayAvailable,mac?'menuPercent':'trayPercent'),
+        native&&pref('window',quotaWindows,!trayAvailable),native&&para(t('fallback')),
+        native&&pref('low',levels,!trayAvailable||!settings.monitor),
+        native&&(!trayAvailable||!settings.monitor)&&para(t(trayAvailable?'monitorForAlerts':'enableTray')),
         windowsBuild()&&pref('restoreProject',null,demo),windowsBuild()&&para(t('projectHint')),
-        windowsBuild()&&pref('tray',null,demo),windowsBuild()&&pref('widget',null,demo),
+        windowsBuild()&&pref('widget',null,demo),
         windowsBuild()&&para(t(desktop?'desktopCompanion':'companionHint')),
         windowsBuild()&&!demo&&div('button-pair',button(t('startCompanion'),()=>send('companion',{action:'start'}),'play','link'),
             button(t('stopCompanion'),()=>send('companion',{action:'stop'}),'stop','link')),
-        ...desktop?[section('desktopApp'),label('desktopVersion',state.version||'—'),para(t('shortcutTip'))]:[
+        ...desktop?[section(mac?'desktopMac':'desktopApp'),label('desktopVersion',state.version||'—'),releaseControls(),para(t('shortcutTip'))]:[
             featureSet()&&!demo&&!sideMode&&button(t('sidePanel'),()=>route('openside'),'panel','link menu'),
             featureSet()&&!demo&&button(t('openDashboard'),()=>route('dashboard'),'expand','link menu'),
             section('connector'),label('version',extension?.getManifest?.().version||state.version||'—'),label('connector',state.version||'—')],
         featureSet()&&button(t(desktop?'desktopCheck':'diagnostics'),()=>demo?go('diagnostics'):send('diagnostics',{},'diagnostics'),'pulse','secondary full'),
-        ...desktop?[]:[featureSet()&&pref('autoUpdate',null,!state.hosted||demo),featureSet()&&para(t('downloadNote')),
-            pref('updates'),button(t(update),()=>send('update'),state.updateAvailable?'download':'refresh','link menu'),para(t('updateNote'))],
+        ...desktop?[]:[featureSet()&&!mac&&pref('autoUpdate',null,!state.hosted||demo),featureSet()&&!mac&&para(t('downloadNote')),
+            pref('updates'),button(t(update),()=>send('update'),state.updateAvailable?'download':'refresh','link menu'),para(t(mac?'macSetup':'updateNote'))],
         demo&&button(t('exitDemo'),exitDemo,'exit','secondary full'));
     return [titleRow(t('settings'),()=>go('home')),pane];
 }
@@ -1013,7 +1178,7 @@ function guidePage(){
         list,button(t('add'),()=>go('add'),'plus','primary full'))];
 }
 function context(){
-    return {el,div,span,icon,button,tool,para,titleRow,go,send,library,desktop,settings:prefs(),windows:windowsBuild(),
+    return {el,div,span,icon,button,tool,para,titleRow,go,send,library,desktop,settings:prefs(),windows:windowsBuild(),mac:macBuild(),
         preview:demo,profiles:accounts(),state,dialog,leaveDialog,confirmAction,toast,route,title,identity,pct,quota,
         detail,date,switchProfile,history:demo?state?.history:recentHistory,chartSettings};
 }
@@ -1025,7 +1190,12 @@ function personalize(){
 function showBanner(){
     root.querySelector(':scope > .alert')?.remove();
     if(!visibleError&&!visibleNotice)return;
-    const banner=alertBox(visibleError||visibleNotice,visibleError?'error':'notice');
+    const drift=loginDiffers(visibleError)&&state&&!state?.locked&&!prefs().privacy;
+    const stillRunning=/Codex is still running|quit Codex manually|could not close Codex/i.test(visibleError);
+    const fromCodex=desktop&&/running under Desktop/i.test(visibleError);
+    const text=drift?t('identityDrift'):stillRunning?t('quitFirst'):fromCodex?t('startIndependently'):visibleError||visibleNotice;
+    const banner=alertBox(text,visibleError?'error':'notice');
+    if(drift)banner.querySelector('.grow').append(registerCurrent());
     banner.setAttribute('role',visibleError?'alert':'status');
     banner.append(tool('close',()=>{visibleError='';visibleNotice='';banner.remove();},'close'));
     const header=root.querySelector(':scope > header');
@@ -1037,7 +1207,7 @@ function draw(){
     const config=prefs();
     setLanguage(config.language);
     document.documentElement.dataset.theme=config.theme;
-    document.title='Account Switch'+(desktop?' · Windows':'')+(demo?' · '+t('demo'):'');
+    document.title='Account Switch'+(desktop?' · '+(macBuild()?'macOS':'Windows'):'')+(demo?' · '+t('demo'):'');
     if(target&&!demo&&!state?.locked&&!state?.busy&&featureSet()){
         const [,next,id]=target;
         target=null;
@@ -1118,6 +1288,7 @@ function refreshClocks(){
     for(const node of root.querySelectorAll('.reset-clock')){
         node.parentElement.classList.toggle('due',Date.parse(node.dateTime)<=now);
     }
+    for(const node of root.querySelectorAll('.billing-source'))refreshSource(node);
 }
 document.addEventListener('visibilitychange',()=>{
     refreshClocks();

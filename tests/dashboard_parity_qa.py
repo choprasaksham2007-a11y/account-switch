@@ -1,0 +1,335 @@
+"""Exercise 0.4.0 controls and privacy with isolated, fictional browser fixtures.
+
+Run python -B tests/dashboard_parity_qa.py [--screenshots DIR].
+No browser account, native messaging, actual desktop app or network service is used.
+"""
+import argparse
+import json
+from functools import partial
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+from playwright.sync_api import expect, sync_playwright
+from ui_next_qa import ROOT, Silent
+
+
+# This adapter returns only the public metadata the native host supplies. Use
+# the real UI, the demo's fictional identities, and the bundled scene artwork.
+FIXTURE = r"""
+const {native,mac,language}=CONFIG;
+Object.defineProperty(navigator,'platform',{value:mac?'MacIntel':'Win32'});
+Object.defineProperty(navigator,'userAgentData',{value:{platform:mac?'macOS':'Windows'}});
+window.messages=[];
+let readiness;
+async function initialize(){
+    const {demoState}=await import('./demo.js');
+    const date=minutes=>new Date(Date.now()+minutes*60000).toISOString();
+    const state=demoState({language,monitor:true,tray:false,rows:5},native);
+    state.platform=mac?'macos':'windows';
+    state.security.encrypted=true;
+    const [first,second,third]=state.accounts;
+    window.bill={checkedAt:date(-1),active:true,plan:'Team',willRenew:true,
+        delinquent:false,validUntil:date(40*24*60)};
+    first.subscription=bill;
+    second.subscription={...bill,plan:'Plus',willRenew:false,delinquent:true,checkedAt:date(-60)};
+    second.subscriptionError='rateLimited';
+    third.subscription={...bill,plan:'Free',validUntil:null,willRenew:null,delinquent:null};
+    third.usage.credits='0.00';
+    third.usage.resets=0;
+    for(const a of state.accounts)delete a.pictures;
+    const img=new Image();
+    img.src='assets/summit.jpg';
+    await img.decode();
+    const canvas=document.createElement('canvas');
+    canvas.width=1100;
+    canvas.height=640;
+    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+    window.art=canvas.toDataURL('image/jpeg',0.84);
+    window.model=state;
+}
+const api={id:'fixture',getManifest:()=>({version:'0.4.0'}),onMessage:{addListener(fn){window.eventFromHost=fn;}},
+    sendMessage:async msg=>{
+        messages.push(msg);
+        if(location.search.includes('offline'))return {ok:false,error:'Offline',disconnected:true};
+        readiness??=initialize();
+        await readiness;
+        if(window.fail===msg.op)return {ok:false,error:window.diagnostic};
+        const profile=model.accounts.find(a=>a.id===msg.id);
+        switch(msg.op){
+            case 'history':return {ok:true,state:{history:model.history}};
+            case 'asset':return {ok:true,state:{asset:art}};
+            case 'settings':model.settings=msg.settings;break;
+            case 'subscription':
+                if(msg.confirmed!==true||!model.settings.liveBilling)throw Error('Missing consent');
+                profile.subscription={...profile.subscription,checkedAt:new Date().toISOString()};
+                delete profile.subscriptionError;
+                break;
+            case 'style':profile.style={...profile.style,...msg.style};break;
+            case 'move':{
+                const index=model.accounts.findIndex(a=>a.id===msg.to);
+                if(index<0||profile.provider!==model.accounts[index].provider)throw Error('Invalid reorder');
+                model.accounts.splice(model.accounts.indexOf(profile),1);
+                model.accounts.splice(index,0,profile);
+                break;
+            }
+            case 'startup':model.startup=msg.enabled;break;
+            case 'checkrelease':model.release={version:'0.5.0',newer:true,checkedAt:new Date().toISOString()};break;
+        }
+        return {ok:true,state:structuredClone(model)};
+    }};
+if(native)window.accountSwitchDesktop=api;
+else window.chrome={...window.chrome,runtime:api};
+"""
+
+
+class Fixture:
+    def __init__(self, browser, origin, *, native=True, mac=False, language='en',
+                 width=1280, height=900, dark=False, surface='popup.html?view=dashboard'):
+        self.page=browser.new_page(viewport=dict(width=width, height=height), locale='en-GB',
+                                   color_scheme='dark' if dark else 'light', reduced_motion='reduce')
+        self.errors=[]
+        self.page.on('pageerror',lambda e:self.errors.append(str(e)))
+        self.page.set_default_timeout(5000)
+        config=dict(native=native,mac=mac,language=language)
+        self.page.add_init_script(FIXTURE.replace("CONFIG",json.dumps(config)))
+        self.origin=origin
+        self.page.goto(origin+surface)
+        self.loc('.hero .painted-wallpaper').wait_for()
+        self.fit()
+
+    def loc(self,s):
+        return self.page.locator(s)
+
+    def control(self,k):
+        return self.loc(f'[name="{k}"]')
+
+    def click(self,name):
+        self.page.get_by_role('button',name=name,exact=True).first.click()
+
+    def fit(self):
+        self.page.evaluate("""async()=>{
+            await document.fonts.ready;
+            await Promise.all([...document.images].filter(i=>i.src).map(i=>i.decode().catch(()=>{})));
+        }""")
+        issues=self.page.evaluate("""()=>[...document.querySelectorAll('html,body,main,.workspace,.profile,.signal-line,.billing-panel,.line,.pane,header,footer,.quota-groups,.gauge,.nav-item,.settings,.preference,.opacity-field,dialog[open]')]
+          .filter(n=>n.clientWidth&&n.scrollWidth>n.clientWidth+2).map(n=>[n.className||n.tagName,n.clientWidth,n.scrollWidth])""")
+        assert not issues,issues
+        assert not self.errors,self.errors
+
+    def shot(self,path,name):
+        self.fit()
+        if path:
+            self.page.screenshot(path=path/(name+'.png'),animations='disabled')
+
+    def consent(self,name):
+        self.control(name).click()
+        self.loc('dialog[open] .primary').click()
+        expect(self.control(name)).to_be_checked()
+
+    def close(self):
+        assert not self.errors,self.errors
+        self.page.close()
+
+
+def desktop_checks(browser,origin,path):
+    s=Fixture(browser,origin)
+    page=s.page
+    labels=page.evaluate("""async()=>{
+        const {health,rankAccounts}=await import('./insights.js');
+        const now=Date.now(),iso=offset=>new Date(now+60000*offset).toISOString();
+        const a={...model.accounts[1],subscriptionError:null,validUntil:iso(-80),subscription:bill};
+        const aged={...a,subscription:{...bill,checkedAt:iso(-20)}};
+        const inactive={...a,validUntil:iso(60),subscription:{...aged.subscription,active:false},subscriptionError:'forbidden'};
+        const free={...a,subscription:{...bill,plan:'free',validUntil:null}};
+        return [health(a),health(aged),health(inactive),health(free),rankAccounts([inactive]).length];
+    }""")
+    assert labels==['ready','expired','billingInactive','ready',0],labels
+    assert s.loc('.profile .signal-line').count()==3
+    expect(s.loc('.profile .reset-bank').last).to_have_text('Resets left 0')
+    expect(s.loc('.profile .balance').last).to_have_text('Credits 0.00')
+    expect(s.loc('.profile .group-name')).to_have_text(['Gemini','Claude'])
+    assert s.loc('.billing-source').count()==0
+    s.loc('.hero .profile-title').click()
+    expect(s.loc('.snapshot-label')).to_have_text('At sign-in')
+    assert s.loc('.request-billing').count()==0
+    s.click('Settings')
+    s.control('liveBilling').click()
+    expect(s.loc('dialog')).to_contain_text('chatgpt.com')
+    s.click('Cancel')
+    assert not page.evaluate("messages.some(m=>m.op==='subscription'||m.op==='settings')")
+    s.consent('liveBilling')
+    for name in ('low','window','badge','hideOnClose'):
+        expect(s.control(name)).to_be_disabled()
+    s.control('tray').click()
+    for name in ('low','window','badge','hideOnClose'):
+        expect(s.control(name)).to_be_enabled()
+    s.control('hideOnClose').click()
+    s.control('window').select_option('weekly')
+    s.control('low').select_option('17')
+    assert page.evaluate("model.settings.window==='weekly'&&model.settings.low===17&&model.settings.hideOnClose")
+    s.control('monitor').click()
+    expect(s.control('low')).to_be_disabled()
+    s.control('monitor').click()
+    s.control('startup').click()
+    s.click('Cancel')
+    assert not page.evaluate("messages.some(m=>m.op==='startup')")
+    s.consent('startup')
+    assert page.evaluate("messages.at(-1)")=={'op':'startup','enabled':True,'confirmed':True}
+    s.consent('checkReleases')
+    assert not page.evaluate("messages.some(m=>m.op==='openrelease'||m.op==='checkrelease')")
+    s.loc('.check-release').click()
+    expect(s.loc('.open-release')).to_be_enabled()
+    assert page.evaluate("messages.at(-1)")=={'op':'checkrelease','confirmed':True}
+    s.loc('.open-release').click()
+    assert page.evaluate("messages.at(-1)")=={'op':'openrelease','confirmed':True}
+    s.control('tray').evaluate("n=>n.scrollIntoView({block:'start'})")
+    s.shot(path,'Settings')
+    s.control('tray').click()
+    assert not page.evaluate('model.settings.hideOnClose')
+    s.click('Accounts')
+    expect(s.loc('.hero .billing-source')).to_have_text('Live')
+    expect(s.loc('.profile .billing-source').nth(1)).to_have_text('Cached')
+    s.shot(path,'Desktop')
+    s.loc('.profile-title').nth(1).click()
+    expect(s.loc('.billing-error')).to_contain_text('Too many')
+    expect(s.loc('.billing-panel')).to_contain_text('Payment overdue')
+    expect(s.loc('.billing-panel')).to_contain_text('Yes')
+    expect(s.loc('.billing-panel')).to_contain_text('Off')
+    s.loc('.request-billing').click()
+    expect(s.loc('.billing-source')).to_have_text('Live')
+    assert page.evaluate("messages.at(-1)")=={'op':'subscription','id':'preview-2','confirmed':True}
+    s.shot(path,'Details')
+    page.evaluate("""()=>{window.fail='subscription';window.diagnostic='do-not-show@example.org'}""")
+    s.loc('.request-billing').click()
+    s.loc('[role=alert]').wait_for()
+    assert 'do-not-show' not in page.content()
+    page.evaluate("window.fail=null")
+    s.click('Back')
+    s.loc('.profile-title').nth(2).click()
+    assert s.loc('.billing-panel .value').all_inner_texts().count('Unknown')==2
+    s.click('Accounts')
+    s.loc('.privacy-toggle').click()
+    assert not s.loc('.signal-line,.billing-source').count()
+    assert '@' not in s.loc('main').inner_text()
+    s.loc('.privacy-toggle').click()
+    s.loc('.hero .wallpaper-action').click()
+    control=s.control('intensity')
+    expect(control).to_be_enabled()
+    assert control.get_attribute('min')=='0'
+    s.control('overlay').click()
+    expect(control).to_have_value('0')
+    s.control('overlay').click()
+    expect(control).to_have_value('22')
+    control.fill('0')
+    expect(s.control('overlay')).not_to_be_checked()
+    assert s.loc('.style-photo').evaluate("e=>getComputedStyle(e).opacity")== '0'
+    s.shot(path,'Editor')
+    s.click('Save')
+    expect(s.loc('.detail-head')).to_be_visible()
+    assert page.evaluate("model.accounts[0].style.intensity===0&&!model.accounts[0].style.overlay&&model.accounts[0].style.hasWallpaper")
+    assert page.evaluate("model.accounts[1].style.intensity===15&&model.accounts[1].style.overlay")
+    s.click('Personalize')
+    expect(control).to_have_value('0')
+    control.fill('12')
+    expect(s.control('overlay')).to_be_checked()
+    assert s.loc('.style-photo').evaluate("e=>getComputedStyle(e).opacity")=='0.12'
+    s.click('Save')
+    s.click('Manage')
+    s.loc('.manage-profile').nth(1).press('Alt+ArrowDown')
+    expect(s.loc('.manage-profile').nth(2)).to_be_focused()
+    assert page.evaluate("model.accounts[2].name==='Alex Morgan'")
+    before=page.evaluate("messages.length")
+    s.loc('.manage-profile').nth(2).press('Alt+ArrowDown')
+    assert page.evaluate("messages.length")==before
+    s.click('Accounts')
+    for diagnostic in ('Current Codex login does not match this saved account.',
+                       'Codex is still running. Quit from the tray.'):
+        page.evaluate("d=>{window.fail='switch';window.diagnostic=d}",diagnostic)
+        s.loc('.quick').first.click()
+        expect(s.loc('dialog input[type=checkbox]')).to_have_count(1)
+        expect(s.loc('dialog input[type=checkbox]')).not_to_be_checked()
+        s.loc('dialog .primary').click()
+        s.loc('[role=alert]').wait_for()
+        if diagnostic.startswith('Current'):
+            s.loc('.recover-login').click()
+            expect(s.loc('dialog')).to_contain_text('Save the login currently open')
+            s.click('Cancel')
+            assert not page.evaluate("messages.some(m=>m.op==='register')")
+        else:
+            expect(s.loc('[role=alert]')).to_contain_text('quit Codex completely')
+        s.click('Close')
+    s.close()
+    print('PASS quota groups, billing opt-in/cache/errors, tray controls, startup, update checks, zero opacity, privacy, provider boundaries and recovery')
+
+
+def mac_checks(browser,origin,path):
+    s=Fixture(browser,origin,mac=True,dark=True)
+    s.click('Settings')
+    for k in ('badge','window','low','startup'):
+        expect(s.control(k)).to_be_enabled()
+    assert not s.loc('[name=tray],[name=hideOnClose],[name=restoreProject],[name=widget]').count()
+    assert 'Windows' not in s.loc('main').inner_text()
+    s.click('Security & backups')
+    expect(s.loc('.protection')).to_contain_text('Keychain')
+    expect(s.loc('.backup-path')).to_contain_text('~/Library/Application Support/')
+    assert 'Windows' not in s.loc('.protection').inner_text()
+    expect(s.page.get_by_role('button',name='Set a PIN')).to_be_enabled()
+    s.click('Accounts')
+    s.shot(path,'Mac-dark')
+    s.loc('.hero .wallpaper-action').click()
+    assert not s.loc('[name=overlay],[name=intensity]').count()
+    s.fit()
+    s.close()
+    s=Fixture(browser,origin,mac=True,native=False,width=398,height=510,surface='popup.html')
+    s.page.goto(origin+'popup.html?offline=1')
+    expect(s.loc('.welcome')).to_contain_text('Account Switch Setup.app')
+    assert 'Windows' not in s.loc('.welcome').inner_text()
+    s.close()
+    print('PASS macOS menu, security, backups, profile controls and Chrome setup guidance')
+
+
+def compact_checks(browser,origin,path):
+    for lang in ('en','zh-CN','hi','it','es'):
+        for surface,width,height in [('popup.html',398,510),('side.html',320,790)]:
+            s=Fixture(browser,origin,native=False,width=width,height=height,
+                      language=lang,surface=surface,dark=(width==398))
+            s.loc('.brand .icon-settings').click()
+            s.loc('.settings').wait_for()
+            s.fit()
+            assert not s.loc('[name=checkReleases],[name=hideOnClose],[name=startup]').count()
+            s.consent('liveBilling')
+            s.loc('.icon-back').click()
+            s.loc('.hero .billing-source').wait_for()
+            s.shot(path if lang=='en' else None,'Popup-dark' if width==398 else 'Compact')
+            s.loc('.profile-title').nth(1).click()
+            s.loc('.billing-panel').wait_for()
+            s.fit()
+            s.close()
+    print('PASS five-language layout for popup and side panel with live, cached and unknown billing')
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--screenshots',type=Path)
+    folder=parser.parse_args().screenshots
+    if folder:
+        folder.mkdir(parents=True,exist_ok=True)
+    with ThreadingHTTPServer(('127.0.0.1',0),partial(Silent,directory=str(ROOT))) as server:
+        Thread(target=server.serve_forever,daemon=True).start()
+        try:
+            with sync_playwright() as pw:
+                browser=pw.chromium.launch()
+                try:
+                    origin=f'http://127.0.0.1:{server.server_port}/'
+                    desktop_checks(browser,origin,folder)
+                    mac_checks(browser,origin,folder)
+                    compact_checks(browser,origin,folder)
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+
+
+if __name__=='__main__':
+    main()

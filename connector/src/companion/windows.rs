@@ -554,7 +554,7 @@ fn behind_target(layer: HWND, target: usize) -> bool {
     false
 }
 fn layer_alpha(percentage: u64) -> u8 {
-    ((percentage.clamp(1, 50) * 255 + 50) / 100) as u8
+    ((percentage.min(50) * 255 + 50) / 100) as u8
 }
 fn rgb_color(hex: &str) -> u32 {
     let raw = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or(0x64acef);
@@ -659,8 +659,9 @@ impl Status {
             .join("profiles")
             .join(id.to_string())
             .join("photos.json");
-        let next = (style["overlay"] == true && settings["privacy"] != true)
-            .then(|| (id, stamp(&content), stamp(&store.active.join("auth.json"))));
+        let next =
+            (style["overlay"] == true && style["intensity"] != 0 && settings["privacy"] != true)
+                .then(|| (id, stamp(&content), stamp(&store.active.join("auth.json"))));
         let alpha = layer_alpha(style["intensity"].as_u64().unwrap_or(8));
         if self.image != next {
             self.prev_bounds = None;
@@ -1027,6 +1028,7 @@ mod tests {
     use super::*;
     #[test]
     fn opacity_has_half_strength_ceiling() {
+        assert_eq!(layer_alpha(0), 0);
         assert_eq!(layer_alpha(1), 3);
         assert_eq!(layer_alpha(9), 23);
         assert_eq!(layer_alpha(18), 46);

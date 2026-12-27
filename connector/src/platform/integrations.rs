@@ -89,11 +89,11 @@ pub fn pick_folder() -> Result<Option<PathBuf>> {
     anyhow::bail!("Project selection requires Windows.")
 }
 pub fn desktop_running() -> Result<bool> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         os::desktop_running()
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         Ok(true)
     }

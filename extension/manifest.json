@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Account Switch",
   "description": "Switch local Codex and Antigravity profiles, personalize your workspace and track usage. Desktop connector required.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "minimum_chrome_version": "120",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6rSn4FnICLeijt9yK+DJGbt3SeHOb0w/6Ypd12+kC5zOLo4hfEMQJvs3kWsRwpgoZVCspaONhEoJMm8vVqIhSrSYvAHoLO3oVE1/HmbgPHHEq1RLCMG4wZg8AeuK4OZnrGe9W2qkwPL7MkohD3ftD95BTPNsJ90WELxmvp6wOwrjaPa1u8VfqBxx4jGGu/MxcUsKySKG5Ag1Vgqg+qLcaEyxBw2n4g3N0QMOr+Kr9HEEvto4CpTHs5zEuBwS7rA9GArET66kSruYw6Zrmxz3ADxmdVYtCkNrc9VaOYYW9Y+yNW4utkQOQBp5EZOlVvS0YJ3yQLO0cvl4Raop1i8pCQIDAQAB",
   "offline_enabled": true,

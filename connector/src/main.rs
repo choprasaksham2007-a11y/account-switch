@@ -6,6 +6,9 @@ mod codex;
 mod companion;
 #[cfg(all(windows, feature = "desktop"))]
 mod desktop;
+#[cfg(all(target_os = "macos", feature = "desktop"))]
+mod macos;
+mod online;
 mod platform;
 mod store;
 use anyhow::{Result, ensure};
@@ -149,6 +152,14 @@ fn allowed(args: &[String]) -> bool {
                     .is_some_and(|v| v.parse::<u64>().is_ok())))
 }
 fn execute(args: &[String]) -> Result<()> {
+    #[cfg(all(target_os = "macos", feature = "desktop"))]
+    if args != ["--check"] {
+        ensure!(
+            args == ["--desktop-worker"] || args == ["--empty-worker"],
+            "Launch the Mac application."
+        );
+        return macos::run(args == ["--empty-worker"]);
+    }
     #[cfg(all(windows, feature = "desktop"))]
     if args.is_empty() || args.len() == 1 && args[0] != "--check" {
         return desktop::run(args);

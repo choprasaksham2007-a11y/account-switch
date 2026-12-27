@@ -4,6 +4,9 @@
 use super::*;
 use tempfile::TempDir;
 use zeroize::Zeroizing;
+#[cfg(target_os = "macos")]
+pub(super) const SEALED: &str = "login.sealed";
+#[cfg(not(target_os = "macos"))]
 pub(super) const SEALED: &str = "login.dpapi";
 pub(super) fn slot(provider: Provider) -> &'static str {
     match provider {
@@ -29,7 +32,7 @@ pub(super) fn seal_to(dir: &Path, bytes: &[u8]) -> Result<()> {
     let protected = platform::protect(bytes)?;
     ensure!(
         platform::unprotect(&protected)?.as_slice() == bytes,
-        "Could not verify Windows protection."
+        "Could not verify System protection."
     );
     let output = dir.join(SEALED);
     platform::atomic_write(&output, &protected)?;
@@ -105,7 +108,10 @@ impl Store {
         Ok(result)
     }
     pub(super) fn protect_accounts(&self, db: &mut Index) -> Result<()> {
-        ensure!(cfg!(windows), "Account encryption requires Windows.");
+        ensure!(
+            cfg!(any(windows, target_os = "macos")),
+            "Account encryption requires Windows or macOS."
+        );
         if !db.security.encrypted {
             // Stage and verify every entry first. A partial attempt leaves the
             // original authoritative files readable until the index commits.
@@ -120,7 +126,7 @@ impl Store {
                 seal_to(&dir, &bytes)?;
             }
             db.security.encrypted = true;
-            db.event("Windows protection enabled for saved logins");
+            db.event("System protection enabled for saved logins");
             self.save(db)?;
         }
         for a in &db.accounts {
@@ -135,7 +141,7 @@ impl Store {
                             .as_slice(),
                     "An original changed. Review the saved profile before removing it."
                 );
-                fs::remove_file(plain).context("Windows protection is active. Close other programs and retry encryption to remove the old copy.")?;
+                fs::remove_file(plain).context("System protection is active. Close other programs and retry encryption to remove the old copy.")?;
             }
         }
         Ok(())

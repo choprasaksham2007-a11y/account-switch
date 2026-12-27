@@ -160,10 +160,14 @@ impl Store {
         settings.widget = false;
         settings.restore_project = false;
         settings.auto_update = false;
+        settings.live_billing = false;
+        settings.check_releases = false;
+        settings.hide_on_close = false;
         for a in &mut accounts {
             a.active = false;
             a.previous = false;
             a.project = None;
+            a.clear_billing();
             a.style.overlay = false;
             a.style.match_theme = false;
             a.updated_at = None;
@@ -175,7 +179,7 @@ impl Store {
             settings,
             ..Default::default()
         };
-        next.security.encrypted = cfg!(windows);
+        next.security.encrypted = cfg!(any(windows, target_os = "macos"));
         next.validate()?;
         let root = self.root.join("profiles");
         platform::private_dir(&root)?;
@@ -214,7 +218,7 @@ impl Store {
             }
         }
         next.security = std::mem::take(&mut db.security);
-        next.security.encrypted = cfg!(windows);
+        next.security.encrypted = cfg!(any(windows, target_os = "macos"));
         next.event("Backup restored. Register your active login before switching");
         let mut installed = vec![];
         let result = (|| -> Result<()> {

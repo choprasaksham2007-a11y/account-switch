@@ -6,7 +6,7 @@ const HOST='com.accountswitch.connector';
 const alarm='account-switch-poll', lockAlarm='account-switch-lock';
 let port=null, idleTimer, lastLow='', chain=Promise.resolve(), watchingLogin=false;
 let pollRunning=false, generation=0;
-const ops=new Set(['status','switch','refresh','register','login','cancel','remove','pin','note','settings','move','style','asset','history','diagnostics','project','launch','security','wipe','backup','repair']);
+const ops=new Set(['status','switch','refresh','subscription','register','login','cancel','remove','pin','note','settings','move','style','asset','history','diagnostics','project','launch','security','wipe','backup','repair']);
 function failure(error,disconnected=false){return {ok:false,error,disconnected};}
 function serialize(fn){
     const next=chain.then(fn,fn);
@@ -61,6 +61,17 @@ function newer(v,current){
 }
 async function download(){
     const platform=await chrome.runtime.getPlatformInfo();
+    if(platform.os==='mac'){
+        // Never offer a Windows executable on macOS. The Mac setup is in the Mac Chrome archive.
+        if(installer!=='https://github.com/choprasaksham2007-a11y/account-switch/releases/download/v'+expectedConnector+'/Account-Switch-Setup.exe'){
+            return failure('Open Account Switch Setup.app in the Mac package, then check the connection.',true);
+        }
+        const url=installer.replace(/Account-Switch-Setup\.exe$/,'Account-Switch-Chrome-macOS-universal.zip');
+        try{
+            await chrome.tabs.create({url,active:false});
+            return {ok:true,downloaded:true,message:'Open Account Switch Setup.app in the downloaded Mac package.'};
+        }catch{return failure('Could not open the Mac package.',true);}
+    }
     if(platform.os!=='win'||platform.arch!=='x86-64'){
         return failure('This setup build supports Windows x64. Other platforms need a matching native build.',true);
     }
@@ -241,7 +252,7 @@ function endCompanion(){
 }
 function syncCompanion(state){
     if(state.locked||state.platform!=='windows'||companionPaused||
-        !(state.settings?.widget||state.settings?.tray||!state.settings?.privacy&&state.accounts.some(a=>a.active&&a.provider==='codex'&&a.style?.overlay))){
+        !(state.settings?.widget||state.settings?.tray||!state.settings?.privacy&&state.accounts.some(a=>a.active&&a.provider==='codex'&&a.style?.overlay&&a.style?.intensity!==0))){
         endCompanion();return;
     }
     if(!companion)startCompanion().catch(()=>{});

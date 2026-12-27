@@ -136,13 +136,30 @@ impl Store {
         );
         let now = Utc::now();
         let recent = |a: &Account| {
+            if a.subscription_error.as_deref() == Some("mismatch") {
+                return false;
+            }
             let valid_until = a
                 .usage
                 .as_ref()
                 .and_then(|u| u.get("validUntil"))
                 .map(|t| t.as_str())
                 .unwrap_or(a.valid_until.as_deref());
-            if valid_until.is_some_and(|v| !v.parse::<DateTime<Utc>>().is_ok_and(|d| d > now)) {
+            if let Some(subscription) = a.subscription.as_ref()
+                && subscription.inactive()
+            {
+                return false;
+            }
+            let expired = if let Some(subscription) = a
+                .subscription
+                .as_ref()
+                .filter(|s| a.subscription_error.is_none() && s.fresh_at(now))
+            {
+                subscription.expired_at(now)
+            } else {
+                valid_until.is_some_and(|v| !v.parse::<DateTime<Utc>>().is_ok_and(|d| d > now))
+            };
+            if expired {
                 return false;
             }
             a.updated_at
