@@ -220,6 +220,11 @@ button.quick:hover:not(:disabled){background-color:var(--brand);color:#fff}
 .active-meta .plan{font-weight:715}
 .signal-line .balance-warning{display:inline-flex;align-items:center;gap:4px;color:var(--danger);font-weight:720}
 .signal-line .balance-warning .i{width:14px;height:14px}
+.smart-caution,.review-signin{color:var(--danger);font-size:12px;min-height:24px;gap:5px}
+.smart-caution{margin-top:8px}
+.smart-caution .i,.review-signin .i{width:15px;height:15px}
+.hero .review-signin:hover:not(:disabled){background:transparent;text-decoration:underline}
+.review-signin{text-decoration:underline;text-underline-offset:2px}
 .billing-source{display:inline-flex;align-items:center;gap:5px;font-weight:660;color:var(--sub)}
 .billing-source:before{content:"";height:6px;width:6px;flex:none;border-radius:50%;background:currentColor}
 .billing-source.recent{color:var(--green)}

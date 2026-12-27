@@ -15,6 +15,9 @@ export function freshSubscription(checkedAt,now=Date.now()) {
 
 export function health(a, now = Date.now()) {
     if (!a) return 'unknown';
+    // A healthy quota in a mismatched profile does not establish whose login
+    // would be activated. Exclude it from smart and one-click switching.
+    if (a.subscriptionError==='mismatch')return 'error';
     const record=a.provider==='codex'&&a.subscription;
     if(record?.active===false)return 'billingInactive';
     const fresh=record?.active===true&&!a.subscriptionError&&freshSubscription(record.checkedAt,now);
@@ -27,6 +30,11 @@ export function health(a, now = Date.now()) {
     if (!Number.isFinite(age) || age < -60000 || age > 15*60000 ||
         keys.some(key => Date.parse(a.usage[quotaWindows[key]]) <= now)) return 'stale';
     return snapshotQuality(a) === 0 ? 'exhausted' : 'ready';
+}
+
+export function visibleHealth(a,privateMode) {
+    const result=health(a);
+    return privateMode&&['expired','billingInactive','error'].includes(result)?'review':result;
 }
 
 export function rankAccounts(accounts, now = Date.now()) {

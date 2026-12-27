@@ -129,6 +129,8 @@ actionOnly|Solo vista previa|सिर्फ़ प्रीव्यू
 `).trim().split('\n').map(line=>{const [key,...values]=line.split('|');return [key,values];}));
 export const appLabels = Object.fromEntries((
 `
+review|Check profile|Controlla profilo|检查账号|Revisar perfil|प्रोफ़ाइल जाँचें
+reviewLoginAction|Review Codex login|Verifica accesso a Codex|核对 Codex 登录|Revisar sesión de Codex|Codex लॉगिन जाँचें
 subscription|Subscription|Abbonamento|订阅|Suscripción|सदस्यता
 accountState|Status|Stato|状态|Estado|स्थिति
 renewal|Renewal|Rinnovo|续订|Renovación|नवीनीकरण

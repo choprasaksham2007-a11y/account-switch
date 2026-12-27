@@ -281,7 +281,7 @@ mod tests {
     }
     #[test]
     fn host_is_bounded_and_does_not_leak() {
-        let temp = tempfile::tempdir().unwrap();
+        let temp = codex::tempdir().unwrap();
         let mut h = Host {
             db: Store {
                 root: temp.path().join("data"),

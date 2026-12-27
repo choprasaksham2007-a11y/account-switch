@@ -142,9 +142,11 @@ def desktop_checks(browser,origin,path):
         const aged={...a,subscription:{...bill,checkedAt:iso(-20)}};
         const inactive={...a,validUntil:iso(60),subscription:{...aged.subscription,active:false},subscriptionError:'forbidden'};
         const free={...a,subscription:{...bill,plan:'free',validUntil:null}};
-        return [health(a),health(aged),health(inactive),health(free),rankAccounts([inactive]).length];
+        const mismatch={...a,subscriptionError:'mismatch'};
+        return [health(a),health(aged),health(inactive),health(free),health(mismatch),
+            rankAccounts([inactive,mismatch]).length];
     }""")
-    assert labels==['ready','expired','billingInactive','ready',0],labels
+    assert labels==['ready','expired','billingInactive','ready','error',0],labels
     assert s.loc('.profile .signal-line').count()==3
     expect(s.loc('.profile .reset-bank').last).to_have_text('Resets left 0')
     expect(s.loc('.profile .balance').last).to_have_text('Credits 0.00')
@@ -190,6 +192,7 @@ def desktop_checks(browser,origin,path):
     s.click('Accounts')
     expect(s.loc('.hero .billing-source')).to_have_text('Live')
     expect(s.loc('.profile .billing-source').nth(1)).to_have_text('Cached')
+    expect(s.loc('.recommend .smart-caution')).to_have_text('Payment overdue')
     s.shot(path,'Desktop')
     s.loc('.profile-title').nth(1).click()
     expect(s.loc('.billing-error')).to_contain_text('Too many')
@@ -209,10 +212,41 @@ def desktop_checks(browser,origin,path):
     s.loc('.profile-title').nth(2).click()
     assert s.loc('.billing-panel .value').all_inner_texts().count('Unknown')==2
     s.click('Accounts')
+    page.evaluate("""()=>{
+        model.accounts[1].subscriptionError='mismatch';
+        model.accounts[2].subscription.active=false;
+        model.settings.quick=true;
+        eventFromHost({event:'refreshed'},{id:accountSwitchDesktop.id});
+    }""")
+    s.loc('.review-signin').wait_for()
+    expect(s.loc('.recommend .smart-account')).to_have_count(0)
+    s.loc('.profile .quick').first.click()
+    s.loc('dialog[open]').wait_for()
+    assert not page.evaluate("messages.some(m=>m.op==='switch')")
+    s.click('Cancel')
+    s.loc('.review-signin').click()
+    expect(s.loc('.billing-panel')).to_contain_text('active Codex login differs')
+    expect(s.loc('.recover-login')).to_be_visible()
+    s.click('Accounts')
     s.loc('.privacy-toggle').click()
     assert not s.loc('.signal-line,.billing-source').count()
-    assert '@' not in s.loc('main').inner_text()
+    for hidden in ('@','Team','Plus','Free','Inactive','overdue','Live'):
+        assert hidden not in s.loc('main').inner_text(),hidden
+    page.get_by_role('searchbox').fill('Plus')
+    expect(s.loc('.profile')).to_have_count(0)
+    page.get_by_role('searchbox').fill('')
+    s.click('Smart Switch')
+    assert 'Inactive' not in s.loc('main').inner_text()
+    s.click('Accounts')
+    page.evaluate("""()=>{
+        delete model.accounts[1].subscriptionError;
+        model.accounts[2].subscription.active=true;
+    }""")
     s.loc('.privacy-toggle').click()
+    s.click('Settings')
+    s.control('quick').click()
+    expect(s.control('quick')).not_to_be_checked()
+    s.click('Accounts')
     s.loc('.hero .wallpaper-action').click()
     control=s.control('intensity')
     expect(control).to_be_enabled()

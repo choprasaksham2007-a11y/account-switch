@@ -1,7 +1,7 @@
 import {setLanguage,t} from './locale.js';
 import {demoState,simulate} from './demo.js';
 import {installer} from './release.js';
-import {rankAccounts,health,freshSubscription} from './insights.js';
+import {rankAccounts,health,visibleHealth,freshSubscription} from './insights.js';
 import {photoLibrary,personalizePage,validAccent} from './photos.js';
 import {countdownText,countdownNode,trendViews} from './trends.js';
 import {vaultViews} from './vault.js';
@@ -56,7 +56,8 @@ const title=a=>prefs().privacy?t('masked')+' '+(accounts().findIndex(x=>x.id===a
 const validUntil=a=>a.usage?.validUntil===undefined?a.validUntil:a.usage.validUntil;
 const snapshotAt=a=>a.usage?.subscriptionCheckedAt??a.snapshotCheckedAt;
 const billingOn=()=>billingAvailable()&&prefs().liveBilling===true;
-const subscription=a=>a.provider==='codex'&&billingOn()&&a.subscription&&typeof a.subscription.active==='boolean'?a.subscription:null;
+const subscription=a=>a.provider==='codex'&&billingOn()&&a.subscriptionError!=='mismatch'&&
+    typeof a.subscription?.active==='boolean'?a.subscription:null;
 const planFor=a=>subscription(a)?.plan||a.usage?.plan||a.plan;
 const providerName=a=>providers[a.provider]||a.provider;
 const activeFor=p=>accounts().find(a=>a.provider===p && a.active);
@@ -572,7 +573,7 @@ function avatar(a){
     return node;
 }
 function identity(a){
-    const secondary=prefs().privacy?(a.usage?.plan||a.plan||a.provider):
+    const secondary=prefs().privacy?providerName(a):
         a.email&&a.email!==title(a)?a.email:a.name!==title(a)?a.name:'';
     return div('identity',avatar(a),div('grow',clip(title(a),'name'),secondary&&clip(secondary,'sub')));
 }
@@ -684,7 +685,9 @@ function accountSignals(a){
             expiry.title=expiry.textContent+'. '+t('asOfLogin')+(snapshotAt(a)?' · '+date(snapshotAt(a)):'');
             items.push(expiry);
         }
-        if(billingOn()&&a.subscriptionError)items.push(clip(t('billingMissing'),'balance-warning'));
+        if(billingOn()&&a.subscriptionError==='mismatch')
+            items.push(button(t('reviewLoginAction'),()=>detail(a),'warning','review-signin'));
+        else if(billingOn()&&a.subscriptionError)items.push(clip(t('billingMissing'),'balance-warning'));
     }
     if(u.credits!=null)items.push(clip(t('credits')+' '+u.credits,'balance'));
     if(u.resets!=null)items.push(clip(t('resetCount')+' '+u.resets,'reset-bank'));
@@ -696,7 +699,7 @@ function profileRow(a){
     const hero=upgraded&&a.provider==='codex'&&a.active;
     const item=div('profile'+(a.active?' active':'')+(hero?' hero':'')+(a.provider==='antigravity'?' alternate':''));
     if(upgraded){
-        item.style.setProperty('--custom',validAccent(a.style?.accent));
+        if(!hidden)item.style.setProperty('--custom',validAccent(a.style?.accent));
         if(a.active&&!hidden&&a.style?.hasWallpaper)library.paint(item,a,'wallpaper');
         if(hero&&switchFlash)item.classList.add('switched');
     }
@@ -712,8 +715,9 @@ function profileRow(a){
     else if(a.pinned)info.append(icon('pin'));
     const top=div('profile-top',info);
     if(upgraded&&!a.active){
-        const flag=health(a);
-        if(flag!=='ready'&&(!a.error||flag==='billingInactive')&&flag!=='unknown')top.append(span('health '+flag,t(flag)));
+        const flag=visibleHealth(a,hidden);
+        const showWarning=flag!=='ready'&&(!a.error||flag==='billingInactive')&&flag!=='unknown';
+        if(showWarning&&(hidden||a.subscriptionError!=='mismatch'))top.append(span('health '+flag,t(flag)));
         if(flag==='ready'&&plan&&!hidden)top.append(clip(plan,'list-plan'));
     }
     if(upgraded&&!hidden)top.append(wallpaperButton(a));
@@ -738,8 +742,8 @@ function rowsFor(container,pager){
     const search=query.trim().toLocaleLowerCase();
     const hidden=prefs().privacy;
     const filtered=accounts().filter(a=>{
-        const fields=hidden?[title(a),a.provider,a.plan,a.usage?.plan]:
-            [title(a),a.note,a.email,a.name,a.provider,a.plan,a.usage?.plan,a.style?.folder];
+        const fields=hidden?[title(a),a.provider]:
+            [title(a),a.note,a.email,a.name,a.provider,planFor(a),a.style?.folder];
         return (!groupFilter||groupFilter===(a.style?.folder?'named:'+a.style.folder:'empty'))&&
             fields.some(s=>s?.toLocaleLowerCase().includes(search));
     });
@@ -921,7 +925,7 @@ function detailPage(){
         u.warning&&alertBox(prefs().privacy?t('notice'):u.warning,'notice'),
         div('section-title',el('h2','',providerName(a)),a.active&&span('live',span('dot'),t('active')),span('rule')));
     if(featureSet()){
-        const st=health(a);
+        const st=visibleHealth(a,prefs().privacy);
         const status=div('status-row',span('health '+st,t(st)),
             !prefs().privacy&&a.style?.folder&&span('folder-chip',icon('folder'),clip(a.style.folder)),
             !prefs().privacy&&button(t('personalize'),()=>go('personalize'),'paint','link'));

@@ -196,7 +196,7 @@ mod tests {
     use super::*;
     #[test]
     fn colors_round_trip_and_preserve_manual_edits() -> Result<()> {
-        let tmp = tempfile::tempdir()?;
+        let tmp = crate::codex::tempdir()?;
         let store = Store {
             root: tmp.path().join("db"),
             active: tmp.path().join("codex"),
@@ -227,7 +227,7 @@ mod tests {
     }
     #[test]
     fn no_theme_writes_by_default() -> Result<()> {
-        let tmp = tempfile::tempdir()?;
+        let tmp = crate::codex::tempdir()?;
         let store = Store {
             root: tmp.path().join("db"),
             active: tmp.path().join("new"),

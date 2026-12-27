@@ -1,7 +1,7 @@
 // Display only real, known snapshots in a live installation. All demo history
 // and sample switches come from demo.js.
 import {t} from './locale.js';
-import {aggregate,forecast,rankAccounts,health} from './insights.js';
+import {aggregate,forecast,rankAccounts,visibleHealth} from './insights.js';
 
 const trendWindows={five:['five','resetFive'],weekly:['weekly','resetWeekly'],thirty:['thirty','resetThirty']};
 const trendDate=(value,options)=>new Intl.DateTimeFormat(document.documentElement.lang,options).format(new Date(value));
@@ -152,6 +152,8 @@ export function trendViews(ui){
         choose.append(identity(a));
         const row=div('smart-account',div('smart-title',rank&&span('rank-num',String(rank).padStart(2,'0'))||null,choose,
             button(t('switchAct')+' · '+title(a),()=>switchProfile(a),'switch','quick',true)),quota(a,true));
+        if(!settings.privacy&&settings.liveBilling&&a.subscription?.delinquent===true)
+            row.append(button(t('billingDue'),()=>detail(a),'warning','smart-caution'));
         return row;
     }
     function recommend(){
@@ -170,7 +172,8 @@ export function trendViews(ui){
             area.append(el('h3','section-label',t('health')));
             for(const a of rest){
                 const b=button('',()=>detail(a),'','status-summary');
-                b.append(identity(a),span('health '+health(a),t(health(a))),icon('chevron'));
+                const status=visibleHealth(a,settings.privacy);
+                b.append(identity(a),span('health '+status,t(status)),icon('chevron'));
                 area.append(b);
             }
         }
