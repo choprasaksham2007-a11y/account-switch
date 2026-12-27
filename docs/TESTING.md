@@ -24,7 +24,15 @@ Five Rust tests normally marked ignored require a specific environment. The work
 | Interface | Toolbar, side panel, dashboard, first run, personalization, permissions, history, privacy, lock, dark mode and five language catalogs. A fixed-clock test covers reset times, midnight, countdowns and missing data. |
 | Packaging | Extracted both ZIPs, compared installer bytes and the extension ID, checked the WebView2 loader digest, ran isolated startup checks and generated SHA-256 checksums. |
 
-The full switch tests use temporary folders with fictional credentials, replace provider usage calls with deterministic responses and record close/reopen markers instead of restarting a real Codex session. They do not establish live provider compatibility on every computer. The released app does not contain an account-switch test backdoor. Its self-checks use demo data or read-only access to a new empty store. No live account switch, independent security audit, Microsoft publisher signature or Chrome Web Store approval is claimed for 0.3.0.
+The automated switch tests use fictional profiles in temporary folders, simulated provider responses and markers for close and reopen events. The packaged self-checks use demo data or read-only access to a new empty store.
+
+### Live Windows desktop test
+
+The standalone 0.3.0 app completed a switch between two authorized Codex logins on a Windows x64 computer. Codex reopened, and the active on-disk login matched both the selected profile and the latest switch record. The regular close request timed out and left the login unchanged. The successful retry had **Allow forced exit if needed** enabled.
+
+The test also confirmed that the app stopped safely when launched from inside Codex and when the current login differed from the saved selection. See [If a switch stops](../README.md#if-a-switch-stops) for recovery steps.
+
+This result covers one desktop installation. It does not establish service availability after restart or a live Chrome switch on 0.3.0. The executables are unsigned. There has been no independent security audit or Chrome Web Store approval.
 
 ### Reproduce locally
 

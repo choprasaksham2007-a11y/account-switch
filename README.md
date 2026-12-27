@@ -52,6 +52,14 @@ Use accounts you are authorized to manage. Install Codex Desktop and make sure i
 3. **Save work and finish running tasks. Switching a running Codex Desktop closes and restarts it.** Use the switch arrow and confirm. Leave forced exit unchecked unless you accept the risk of losing unsaved work.
 4. Check the new identity in Codex. If a restart fails, the new login can already be active. Reopen Codex and verify it before trying again.
 
+### If a switch stops
+
+| Message | What to do |
+| --- | --- |
+| The connector is running under Desktop | Close Account Switch and open **Account-Switch-Desktop.exe** directly from File Explorer. Launching it from inside Codex can put the switcher in the group of processes it needs to close. |
+| Current Codex login does not match this saved account | Check which account and workspace are actually open in Codex. If you recognize them, choose **Add account → Codex → Save current login**. This updates the matching saved profile. Check the active account again before switching. |
+| Codex is still running | Finish active work and quit Codex from its tray menu. Retry the switch and reopen Codex if needed. Forced exit can discard unsaved work. |
+
 ## How fast is it?
 
 On one Windows x64 laptop, the original PowerShell discovery command took a median **845 ms**. The Rust check took **28 ms** across nine alternating pairs. The local login-file change took **10.4 ms** in 31 trials with fictional profiles. Closing Codex, reopening it and verifying the login take additional time. We have no end-to-end speed comparison. [Measurements and reproduction steps](docs/BENCHMARKS.md)
