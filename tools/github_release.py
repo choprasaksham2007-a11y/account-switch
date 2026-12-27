@@ -106,25 +106,42 @@ or automatic executable updates. No website access permission is needed.
 """
     return (steps + boilerplate).replace("\n","\r\n").encode("utf-8")
 
+def unpack_checked(package, destination):
+    """Resolve the Windows temp directory and its members in the same namespace."""
+    # TEMP can contain a short (8.3) directory name on Windows runners.
+    destination.mkdir(parents=True, exist_ok=True)
+    root = destination.resolve(strict=True)
+    seen = set()
+    with ZipFile(package) as z:
+        for name in z.namelist():
+            path = Path(name)
+            target = (root/path).resolve()
+            if path.anchor or ".." in path.parts or target == root or not target.is_relative_to(root):
+                raise ValueError(f"Unexpected ZIP path: {name}")
+            if target in seen:
+                raise ValueError(f"Duplicate ZIP path: {name}")
+            seen.add(target)
+        if z.testzip() is not None:
+            raise ValueError("Corrupt ZIP member")
+        z.extractall(root)
+    return root
+
 def verify(out):
     with TemporaryDirectory(prefix="as-release-") as tmp:
-        folder = Path(tmp)
-        for name in (DESKTOP_ZIP, CHROME_ZIP):
-            with ZipFile(out/name) as z:
-                assert z.testzip() is None
-                assert len(z.namelist()) == len(set(z.namelist()))
-                assert all((folder/n).resolve().is_relative_to(folder) for n in z.namelist())
-                z.extractall(folder)
-        assert (folder/EXE).read_bytes() == (out/EXE).read_bytes()
-        assert sha((folder/DLL).read_bytes())==LOADER_SHA
-        manifest = json.loads((folder/"extension/manifest.json").read_bytes())
+        # Keep editions separate so a dependency in one cannot mask a missing
+        # dependency in the other.
+        desktop = unpack_checked(out/DESKTOP_ZIP, Path(tmp)/"desktop")
+        chrome = unpack_checked(out/CHROME_ZIP, Path(tmp)/"chrome")
+        assert (chrome/EXE).read_bytes() == (out/EXE).read_bytes()
+        assert sha((desktop/DLL).read_bytes())==LOADER_SHA
+        manifest = json.loads((chrome/"extension/manifest.json").read_bytes())
         assert manifest["version"]==VERSION and manifest["key"]==MANIFEST["key"]
         assert "host_permissions" not in manifest
-        for file,edition in [(EXE,"connector"),(DESKTOP,"desktop")]:
-            data = json.loads(subprocess.check_output([folder/file,"--check"],timeout=35))
+        for exe,edition in [(chrome/EXE,"connector"), (desktop/DESKTOP,"desktop")]:
+            data = json.loads(subprocess.check_output([exe,"--check"],cwd=exe.parent,timeout=35))
             assert (data["edition"],data["version"],data["extension"])==(edition,VERSION,DEV_ID)
         for kind in ("desktop","demo"):
-            data = json.loads(subprocess.check_output([folder/DESKTOP,"--check-"+kind],timeout=50))
+            data = json.loads(subprocess.check_output([desktop/DESKTOP,"--check-"+kind],cwd=desktop,timeout=50))
             assert data == {"demo":kind=="demo","desktop":True,"passed":True,"version":VERSION}
     print("Verified both editions and the isolated WebView2 dashboard and demo.")
 

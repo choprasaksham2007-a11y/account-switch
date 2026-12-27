@@ -99,6 +99,8 @@ jobs:
           persist-credentials: false
       - name: Set up packaging and browser tests
         run: ./tools/ci_windows.ps1 -Rust -Browser -WebView
+      - name: Check Windows ZIP path handling
+        run: python tests/package_paths_qa.py
       - name: Build both ZIPs, extract them and check desktop startup
         run: python tools/github_release.py --out dist/github
       - name: Chrome to Rust, five encrypted accounts and simulated restarts
