@@ -31,11 +31,11 @@ fn language(code: &str) -> usize {
 pub(super) fn text(id: usize) -> &'static str {
     let rows = [
         [
-            "Account Switch",
-            "Account Switch",
-            "Account Switch",
-            "Account Switch",
-            "Account Switch",
+            "Account Switcher",
+            "Account Switcher",
+            "Account Switcher",
+            "Account Switcher",
+            "Account Switcher",
         ],
         [
             "Refresh usage",
@@ -94,11 +94,11 @@ pub(super) fn text(id: usize) -> &'static str {
             "查找指针",
         ],
         [
-            "Quit Account Switch",
-            "Account Switch बंद करें",
-            "Salir de Account Switch",
-            "Esci da Account Switch",
-            "退出 Account Switch",
+            "Quit Account Switcher",
+            "Account Switcher बंद करें",
+            "Salir de Account Switcher",
+            "Esci da Account Switcher",
+            "退出 Account Switcher",
         ],
         [
             "Usage remaining",
@@ -348,7 +348,10 @@ impl Tray {
             let mut notice = self.icon;
             notice.uFlags = NIF_INFO;
             notice.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND;
-            copy_label(&mut notice.szInfoTitle, "Account Switch");
+            copy_label(
+                &mut notice.szInfoTitle,
+                "Codex and Antigravity Account Switcher",
+            );
             let period = match r.period {
                 "five" => "5h",
                 "weekly" => "7d",

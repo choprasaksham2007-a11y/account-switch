@@ -187,7 +187,7 @@ impl Server {
             next_id: 1,
         };
         let info=server.request("initialize",json!({
-            "clientInfo":{"name":"account_switch","title":"Account Switch","version":env!("CARGO_PKG_VERSION")},
+            "clientInfo":{"name":"account_switch","title":"Codex and Antigravity Account Switcher","version":env!("CARGO_PKG_VERSION")},
             "capabilities":{"experimentalApi":false}
         }))?;
         if let Some(actual) = info["codexHome"].as_str() {
@@ -256,9 +256,25 @@ impl Server {
 impl Drop for Server {
     fn drop(&mut self) {
         drop(self.input.take());
-        let deadline = Instant::now() + Duration::from_millis(750);
-        while Instant::now() < deadline && matches!(self.process.0.try_wait(), Ok(None)) {
-            thread::sleep(Duration::from_millis(15));
+        #[cfg(windows)]
+        {
+            use std::os::windows::io::AsRawHandle;
+            // The owned child handle stays alive until this call returns.
+            unsafe {
+                windows_sys::Win32::System::Threading::WaitForSingleObject(
+                    self.process.0.as_raw_handle(),
+                    750,
+                );
+            }
+        }
+        #[cfg(not(windows))]
+        {
+            let deadline = Instant::now() + Duration::from_millis(750);
+            let mut backoff = 1;
+            while Instant::now() < deadline && matches!(self.process.0.try_wait(), Ok(None)) {
+                thread::sleep(Duration::from_millis(backoff));
+                backoff = (backoff * 2).min(15);
+            }
         }
         // Process::drop handles a hung server. This is only the short-lived
         // process started here; it has no link to a Desktop task.

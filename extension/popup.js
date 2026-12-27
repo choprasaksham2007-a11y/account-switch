@@ -134,8 +134,12 @@ function demoBadge(){
     badge.setAttribute('aria-label',badge.title);
     return badge;
 }
-function edition(){
-    return desktop&&el('small','edition',macBuild()?'macOS':'Windows');
+const projectName='Codex and Antigravity Account Switcher';
+function productTitle(className=''){
+    const label=span('product-title '+className,
+        span('product-scope','Codex and Antigravity '),span('product-name','Account Switcher'));
+    label.title=projectName+(desktop?' · '+(macBuild()?'macOS':'Windows'):'');
+    return label;
 }
 function workspaceNav(){
     const open=destination=>{
@@ -159,7 +163,7 @@ function workspaceNav(){
         return node;
     };
     return el('nav','workspace-nav',
-        div('wordmark',img('icons/128.png',36,36),span('nav-label','Account Switch',edition())),
+        div('wordmark',img('icons/128.png',36,36),productTitle('nav-label')),
         div('nav-group',link('home','accounts','group'),link('usage','insights','chart'),
             link('calendar','calendar','calendar'),link('smart','smart','spark')),
         div('nav-group',link('manage','manage','controls'),link('log','log','log')),
@@ -170,7 +174,7 @@ function brandHeader(controls=true){
     const board=upgraded&&wide();
     const privacy=upgraded&&tool(prefs().privacy?'showIdentity':'privacy',()=>change('privacy',!prefs().privacy),prefs().privacy?'hidden':'eye','privacy-toggle');
     return el('header','brand'+(board?' main-title':''),
-        !board&&img('icons/128.png',30,30),el('h1','grow',board?t('accounts'):'Account Switch',!board&&edition()),demoBadge(),
+        !board&&img('icons/128.png',30,30),el('h1','grow',board?t('accounts'):productTitle()),demoBadge(),
         !desktop&&board&&!demo&&tool('sidePanel',()=>route('openside'),'panel'),
         !desktop&&upgraded&&!board&&!demo&&tool('openDashboard',()=>route('dashboard'),'expand','open-board'),
         privacy,controls&&tool('refresh',()=>send('refresh'),'refresh'),
@@ -383,9 +387,13 @@ async function refreshUsage(fields){
             }
             if(progress.done!==last) update(progress.done,progress.total);
             last=progress.done;
-            await new Promise(resolve=>setTimeout(resolve,progress.elapsedMs>4000?350:120));
-            if(!alive())return;
-            response=await transport({op:'status'});
+            if(incoming.capabilities?.waitRefresh){
+                response=await transport({op:'waitrefresh',seen:progress.done});
+            }else{
+                await new Promise(resolve=>setTimeout(resolve,progress.elapsedMs>4000?350:120));
+                if(!alive())return;
+                response=await transport({op:'status'});
+            }
         }
     }catch{if(alive())toast(t('failed'));}
     finally{
@@ -604,7 +612,7 @@ function removeProfile(a){
 }
 
 function desktopStart(unavailable=false){
-    const mark=div('start-brand',img('icons/128.png',44,44),span('','Account Switch',edition()));
+    const mark=div('start-brand',img('icons/128.png',44,44),productTitle());
     const picture=div('start-picture',img('assets/grove.jpg',420,482),mark);
     const primary=unavailable?button(t('retryStatus'),()=>send('status'),'refresh','primary full'):
         button(t('add'),()=>go('add'),'plus','primary full');
@@ -931,7 +939,7 @@ function managePage(){
             up.disabled=!i;down.disabled=i===list.length-1;
             const row=div('manage-row',grip,choose,a.active&&span('dot selected-dot'),pin,up,down);
             row.dataset.account=a.id;
-            grip.ondragstart=e=>{dragFrom=a;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','Account Switch');};
+            grip.ondragstart=e=>{dragFrom=a;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',projectName);};
             grip.ondragend=()=>{dragFrom=null;pane.querySelectorAll('.over').forEach(n=>n.classList.remove('over'));};
             row.ondragover=e=>{if(dragFrom&&dragFrom.provider===provider&&a!==dragFrom){e.preventDefault();row.classList.add('over');}};
             row.ondragleave=()=>row.classList.remove('over');
@@ -1094,6 +1102,11 @@ async function change(key,value){
     }
     if(key==='monitor'&&!value){settings.autoReset=false;if(featureSet())settings.autoSwitch=false;}
     if(key==='tray'&&!value&&settings.hideOnClose)settings.hideOnClose=false;
+    if(key==='keepReaders'&&value){
+        draw();restore();
+        confirmAction({heading:t(key),body:t('readerConsent'),accept:t('turnOn'),confirm:apply});
+        return;
+    }
     if((key==='liveBilling'||key==='checkReleases')&&value){
         draw();restore();
         confirmAction({heading:t(key),body:t(key==='liveBilling'?'billingConsent':'checkConsent'),accept:t('turnOn'),confirm:apply});
@@ -1191,6 +1204,8 @@ function settingsPage(){
     const section=k=>el('h2','section-label',t(k));
     const native=nativeDesktop(),mac=macBuild();
     const trayAvailable=mac||settings.tray;
+    const readers=state.capabilities?.readerPool&&Object.hasOwn(settings,'keepReaders');
+    const pauseReaders=state.security?.pin||settings.autoReset||settings.liveBilling;
     const quotaWindows={five:t('five'),weekly:t('weekly')};
     const pane=div('pane inset settings',
         section('display'),
@@ -1211,6 +1226,8 @@ function settingsPage(){
         section('automation'),
         pref('monitor'),para(t(desktop?'desktopMonitor':'monitorHint')),
         !desktop&&pref('low',levels,!settings.monitor),
+        readers&&pref('keepReaders',null,pauseReaders&&!settings.keepReaders),
+        readers&&para(t(pauseReaders?'readerPause':'readerHint')),
         billingAvailable()&&pref('liveBilling'),billingAvailable()&&para(t('billingConsent')),
         featureSet()&&pref('autoSwitch',null,!settings.monitor),featureSet()&&para(t(riskNotice('autoSwitch'))),
         pref('autoReset',null,!settings.monitor),para(t('spendIntro')),
@@ -1286,7 +1303,7 @@ function draw(){
     const config=prefs();
     setLanguage(config.language);
     document.documentElement.dataset.theme=config.theme;
-    document.title='Account Switch'+(desktop?' · '+(macBuild()?'macOS':'Windows'):'')+(demo?' · '+t('demo'):'');
+    document.title=projectName+(desktop?' · '+(macBuild()?'macOS':'Windows'):'')+(demo?' · '+t('demo'):'');
     if(target&&!demo&&!state?.locked&&!state?.busy&&featureSet()){
         const [,next,id]=target;
         target=null;

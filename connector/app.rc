@@ -1,7 +1,7 @@
 1 ICON "icon.ico"
 1 VERSIONINFO
- FILEVERSION 0,4,0,0
- PRODUCTVERSION 0,4,0,0
+ FILEVERSION 0,4,1,0
+ PRODUCTVERSION 0,4,1,0
  FILEOS 0x40004L
  FILETYPE 1
 BEGIN
@@ -9,17 +9,17 @@ BEGIN
  BEGIN
   BLOCK "040904B0"
   BEGIN
-   VALUE "CompanyName", "Account Switch project\0"
+   VALUE "CompanyName", "Codex and Antigravity Account Switcher project\0"
 #ifdef ACCOUNT_SWITCH_DESKTOP
-   VALUE "FileDescription", "Account Switch Desktop\0"
+   VALUE "FileDescription", "Codex and Antigravity Account Switcher Desktop\0"
 #else
-   VALUE "FileDescription", "Account Switch setup and local Chrome connector\0"
+   VALUE "FileDescription", "Codex and Antigravity Account Switcher setup and local Chrome connector\0"
 #endif
-   VALUE "FileVersion", "0.4.0\0"
+   VALUE "FileVersion", "0.4.1\0"
    VALUE "InternalName", "account-switch\0"
    VALUE "OriginalFilename", "account-switch.exe\0"
-   VALUE "ProductName", "Account Switch\0"
-   VALUE "ProductVersion", "0.4.0\0"
+   VALUE "ProductName", "Codex and Antigravity Account Switcher\0"
+   VALUE "ProductVersion", "0.4.1\0"
   END
  END
  BLOCK "VarFileInfo"

@@ -122,7 +122,7 @@ impl Store {
         let old = Zeroizing::new(old_pin.unwrap_or_default());
         ensure!(
             !db.security.locked() || matches!(action, "unlock" | "hello-unlock" | "lock"),
-            "Unlock Account Switch first."
+            "Unlock Account Switcher first."
         );
         match action {
             "encrypt" if enabled == Some(true) => self.protect_accounts(db)?,
@@ -171,7 +171,7 @@ impl Store {
     }
 
     pub(super) fn wipe(&self, db: &mut Index, pin: Option<String>) -> Result<Value> {
-        ensure!(!db.security.locked(), "Unlock Account Switch first.");
+        ensure!(!db.security.locked(), "Unlock Account Switcher first.");
         if db.security.pin_hash.is_some() {
             self.check_pin(db, &Zeroizing::new(pin.unwrap_or_default()))?;
         }

@@ -1,5 +1,5 @@
 // Generated again by tools/package.py when a distribution is built.
 // No remote executable is ever loaded into the extension process.
 export const installer = "";
-export const expectedConnector = "0.4.0";
+export const expectedConnector = "0.4.1";
 export const installerSha256 = "";

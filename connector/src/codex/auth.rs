@@ -62,7 +62,7 @@ fn settings(home: &Path) -> Result<toml::Table> {
     if let Some(store) = cfg.get("cli_auth_credentials_store") {
         ensure!(
             store.as_str() == Some("file"),
-            "Account Switch supports file-based Codex logins only. Your credential store was left untouched."
+            "Account Switcher supports file-based Codex logins only. Your credential store was left untouched."
         );
     }
     if let Some(method) = cfg.get("forced_login_method") {

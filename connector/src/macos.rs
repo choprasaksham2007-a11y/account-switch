@@ -19,10 +19,11 @@ fn verify_parent() -> Result<()> {
         raw.strip_suffix(&[0]).unwrap_or(raw),
     ));
     let me = std::env::current_exe()?.canonicalize()?;
-    let app = me.with_file_name("Account Switch");
+    let app = me.with_file_name("Codex and Antigravity Account Switcher");
     ensure!(
-        path.canonicalize()? == app && app.ends_with("Contents/MacOS/Account Switch"),
-        "Open Account Switch from its Mac application bundle."
+        path.canonicalize()? == app
+            && app.ends_with("Contents/MacOS/Codex and Antigravity Account Switcher"),
+        "Open Codex and Antigravity Account Switcher from its Mac application bundle."
     );
     Ok(())
 }

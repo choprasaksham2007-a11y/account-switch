@@ -71,13 +71,13 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do { try start() }
-        catch { failure("Could not open the Account Switch bundle. Download a fresh copy and try again.") }
+        catch { failure("Could not open the Codex and Antigravity Account Switcher bundle. Download a fresh copy and try again.") }
     }
 
     func failure(_ message: String) {
         if check { FileHandle.standardError.write(Data((message + "\n").utf8)); exit(1) }
         let alert = NSAlert()
-        alert.messageText = "Account Switch"
+        alert.messageText = "Codex and Antigravity Account Switcher"
         alert.informativeText = message
         alert.runModal()
         NSApp.terminate(nil)
@@ -110,7 +110,7 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         let size = NSRect(x: 0, y: 0, width: 1040, height: 750)
         window = NSWindow(contentRect: size, styleMask: [.titled,.closable,.miniaturizable,.resizable],
                           backing: .buffered, defer: false)
-        window.title = demo ? "Account Switch · Demo" : "Account Switch"
+        window.title = demo ? "Codex and Antigravity Account Switcher · Demo" : "Codex and Antigravity Account Switcher"
         window.minSize = NSSize(width: 398, height: 470)
         window.isReleasedWhenClosed = false
         browser = WKWebView(frame: size, configuration: config)
@@ -136,9 +136,9 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         let top = NSMenuItem()
         menu.addItem(top)
         let app = NSMenu()
-        app.addItem(withTitle: "About Account Switch", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
-        app.addItem(withTitle: "Hide Account Switch", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        app.addItem(withTitle: "Quit Account Switch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        app.addItem(withTitle: "About Codex and Antigravity Account Switcher", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(withTitle: "Hide Codex and Antigravity Account Switcher", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(withTitle: "Quit Codex and Antigravity Account Switcher", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         top.submenu = app
         let edit = NSMenu(title: "Edit")
         for (name, action, key) in [("Undo","undo:","z"),("Cut","cut:","x"),("Copy","copy:","c"),("Paste","paste:","v"),("Select All","selectAll:","a")] {
@@ -150,7 +150,7 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         NSApp.mainMenu = menu
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.title = "AS"
-        item.button?.toolTip = "Account Switch"
+        item.button?.toolTip = "Codex and Antigravity Account Switcher"
         status = item
         updateMenu("system", locked: false, canLock: false)
     }
@@ -161,7 +161,7 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                       "zh":["打开","刷新用量","锁定","退出"],"it":["Apri","Aggiorna utilizzo","Blocca","Esci"]][String(lang)] ??
                      ["Open","Refresh usage","Lock profiles","Quit"]
         let choices = NSMenu()
-        choices.addItem(withTitle: labels[0]+" Account Switch", action: #selector(show), keyEquivalent: "").target = self
+        choices.addItem(withTitle: labels[0]+" Codex and Antigravity Account Switcher", action: #selector(show), keyEquivalent: "").target = self
         if !demo && !locked {
             choices.addItem(withTitle: labels[1], action: #selector(refresh), keyEquivalent: "").target = self
             if canLock { choices.addItem(withTitle: labels[2], action: #selector(lock), keyEquivalent: "").target = self }
@@ -216,16 +216,16 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
         guard !locked, let id = item?["id"] as? String, let metric = period, let n = (usage?[metric] as? NSNumber)?.intValue else {
             status?.button?.title = "AS"
-            status?.button?.toolTip = "Account Switch"
+            status?.button?.toolTip = "Codex and Antigravity Account Switcher"
             lastQuota = nil
             return
         }
         let windowName = metric == "five" ? "5h" : (metric == "weekly" ? "7d" : "30d")
         status?.button?.title = settings["badge"] as? Bool == true ? "\(n)%" : "AS"
-        status?.button?.toolTip = "Account Switch · \(windowName) · \(n)%"
+        status?.button?.toolTip = "Codex and Antigravity Account Switcher · \(windowName) · \(n)%"
         if enabled, let prev = lastQuota, prev.0 == id, prev.1 == metric, prev.2 == threshold, prev.3 > threshold && n <= threshold {
             let content = UNMutableNotificationContent()
-            content.title = "Account Switch"
+            content.title = "Codex and Antigravity Account Switcher"
             content.body = "\(windowName) · \(n)%"
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier:"accountswitch.low",content:content,trigger:nil))
         }
@@ -253,7 +253,7 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                                 if want { try service.register() } else { try service.unregister() }
                                 if want && service.status != .enabled { throw HostError.unavailable }
                             } catch {
-                                completion(["ok":false,"error":"Check Login Items in System Settings for Account Switch."])
+                                completion(["ok":false,"error":"Check Login Items in System Settings for Codex and Antigravity Account Switcher."])
                                 return
                             }
                         }
@@ -278,7 +278,7 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         trace("Received a local WebKit message")
         if check, let ok = body["test"] as? Bool {
             replyHandler(true,nil)
-            print(ok ? "Account Switch Mac self-check passed" : "Account Switch Mac self-check failed")
+            print(ok ? "Codex and Antigravity Account Switcher Mac self-check passed" : "Codex and Antigravity Account Switcher Mac self-check failed")
             exit(ok ? 0 : 1)
         }
         if demo && body["closeDemo"] as? Bool == true { replyHandler(true,nil); NSApp.terminate(nil); return }
@@ -304,13 +304,13 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        failure("Unable to load the Account Switch dashboard.")
+        failure("Unable to load the Codex and Antigravity Account Switcher dashboard.")
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         failure("Could not open the bundled interface.")
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        failure("The Mac interface stopped. Reopen Account Switch.")
+        failure("The Mac interface stopped. Reopen Codex and Antigravity Account Switcher.")
     }
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
         guard !check, frame.isMainFrame, matches(webView.url) else {completionHandler(nil);return}

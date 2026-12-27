@@ -1,4 +1,4 @@
-# Account Switch • private listing draft
+# Codex and Antigravity Account Switcher • private listing draft
 
 Use this copy for the Windows x64 distribution after the production connector and policy are hosted and verified. The private build is for local testing. Keep this file out of the public listing.
 
@@ -6,7 +6,7 @@ Use this copy for the Windows x64 distribution after the production connector an
 
 | Field | Value |
 | --- | --- |
-| Name | Account Switch |
+| Name | Codex and Antigravity Account Switcher |
 | Category | Developer Tools |
 | Language | English |
 | Short description | Switch local Codex and Antigravity profiles, personalize your workspace and track usage. Desktop connector required. |
@@ -14,7 +14,7 @@ Use this copy for the Windows x64 distribution after the production connector an
 
 ## Long description
 
-Switch between your own Codex and Antigravity CLI profiles from Chrome. Open Account Switch to see the active login, check remaining usage and choose a saved profile. Use Switch back to return to the previous account.
+Switch between your own Codex and Antigravity CLI profiles from Chrome. Open Account Switcher to see the active login, check remaining usage and choose a saved profile. Use Switch back to return to the previous account.
 
 Real accounts require Windows x64 and a separate local connector. In Chrome, choose Connect Codex, open the downloaded Windows setup file and approve the installation. You can explore Try the demo with fictional profiles before installing the connector.
 
@@ -24,7 +24,7 @@ Save your work and finish running tasks before you confirm a Codex switch. Codex
 
 • Give each profile a picture, color, folder, name and shortcut. Search by name, email or note. Pin favorites or reorder profiles.
 • On Windows, show one of five pictures or your own image at 0–50% opacity over your Codex window. Set opacity separately for each profile. When another app is in front, the picture stays on the visible part of Codex. You can still click through it. Use a low opacity for readability. Matching Codex colors apply when you switch.
-• Refresh up to five profiles at once. Results appear as they arrive, even if another account is slow.
+• Refresh up to five profiles at once. Results appear as they arrive, even if another account is slow. An optional setting keeps up to five local Codex processes ready in memory for 60 seconds after a manual refresh.
 • Open the dashboard or side panel for usage charts, upcoming resets, profile health and recommendations. Each account has separate limits. Time estimates depend on recent usage.
 • See the five-hour reset clock and countdown on each account. Check weekly and 30-day reset dates, remaining allowances and available credits when reported. Read sign-in snapshots or enable optional live subscription checks. The connector contacts chatgpt.com directly for supported plan dates, renewal and payment status.
 • Optionally verify live Codex usage after switching, with the result saved in the local activity log.
@@ -37,13 +37,13 @@ The connector stores usable sign-in credentials under your Windows user account.
 
 Removing the Chrome extension leaves the connector and saved profiles on the computer. See the privacy policy for removal instructions.
 
-Account Switch is an independent project. OpenAI and Google do not sponsor or endorse it.
+Account Switcher is an independent project. OpenAI and Google do not sponsor or endorse it.
 
 ## Dashboard permission explanations
 
 | Requested access | Explanation for the dashboard |
 | --- | --- |
-| `nativeMessaging` | Send user actions and receive profile information over Chrome’s local connection to the Account Switch Windows connector. The connector handles installed provider tools, saved sign-ins, the Windows appearance layer and user-authorized Codex restarts. |
+| `nativeMessaging` | Send user actions and receive profile information over Chrome’s local connection to the Account Switcher Windows connector. The connector handles installed provider tools, saved sign-ins, the Windows appearance layer and user-authorized Codex restarts. |
 | `alarms` | Schedule usage checks and enforce the badge and UI timeout for the profile PIN. Background refresh can be disabled in Settings. |
 | `notifications` (optional) | Show an active account’s remaining percentage and service when usage falls to the threshold the user selects. Requested only when the reminder feature is enabled. |
 | `sidePanel` | Keep the account and usage controls available beside the current tab. The extension does not read the web page. |
@@ -54,13 +54,13 @@ Account Switch is an independent project. OpenAI and Google do not sponsor or en
 
 ## Privacy dashboard preparation
 
-Review the final software, distribution host and [current dashboard definitions](https://developer.chrome.com/docs/webstore/cws-dashboard-privacy) before completing the publisher certifications. Account Switch handles information locally as well as through the provider tools. The [Chrome user data FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) covers local processing.
+Review the final software, distribution host and [current dashboard definitions](https://developer.chrome.com/docs/webstore/cws-dashboard-privacy) before completing the publisher certifications. Account Switcher handles information locally as well as through the provider tools. The [Chrome user data FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) covers local processing.
 
 - **Personally identifiable information** includes email, account name, local profile IDs, workspace and account identifiers. The release download service also receives an ordinary network request.
 - **Authentication information** includes provider login files, identity, access and refresh tokens used by the local companion. Chrome receives display data and accepts the local PIN or backup passphrase when the user chooses those actions. A provider’s browser sign-in page handles provider login and verification.
 - **Financial and payment information** should be reviewed for subscription status, plan, expiration and available credit balances. Disclose those details conservatively. The product does not access bank or card details.
-- **User activity** should be reviewed for the local event history of profile actions and reset attempts. Account Switch does not record browsing activity or page interactions.
-- Disclose locally entered profile notes, selected pictures, colors, settings, usage history and the optional local project folder. Account Switch does not inspect website content or track web history. Check how the final host handles IP addresses, request logs, cookies, analytics and inferred location before certifying any additional category.
+- **User activity** should be reviewed for the local event history of profile actions and reset attempts. Account Switcher does not record browsing activity or page interactions.
+- Disclose locally entered profile notes, selected pictures, colors, settings, usage history and the optional local project folder. Account Switcher does not inspect website content or track web history. Check how the final host handles IP addresses, request logs, cookies, analytics and inferred location before certifying any additional category.
 - Host the reviewed [privacy policy](PRIVACY.md) on a public HTTPS page you control. Identify the actual file host and its data handling there. Provide a monitored developer contact and support URL. Confirm the [Limited Use statement](https://developer.chrome.com/docs/webstore/program-policies/limited-use) matches the final distribution.
 
 ## Graphics

@@ -113,7 +113,7 @@ def layout(row):
       .shade{{background:linear-gradient(96deg,rgba(var(--shade),.94) 0%,rgba(var(--shade),.78) 33%,rgba(var(--shade),.22) 64%,transparent 99%),
         linear-gradient(0deg,rgba(var(--shade),.64),transparent 55%)}}
       header,footer{{position:absolute;left:75px;display:flex;align-items:center;gap:14px}}
-      header{{top:66px;font-size:31px;font-weight:720;letter-spacing:-1.3px}}
+      header{{top:66px;font-size:28px;font-weight:720;letter-spacing:-1px;line-height:1.03}} header small{{display:block;font-size:18px;font-weight:540;letter-spacing:-.4px;margin-bottom:4px;color:#e5f6ef}}
       header img{{width:51px;height:51px;border-radius:14px;outline:1px solid #ecfff643}}
       article{{position:absolute;top:49%;left:75px;width:600px;transform:translateY(-50%)}}
       h1{{font-size:80px;line-height:1.012;letter-spacing:-.059em;font-weight:690;margin:0 0 28px}}
@@ -127,12 +127,12 @@ def layout(row):
         box-shadow:0 24px 58px #070d0f4a,0 4px 8px #070d0f18}}
     </style></head><body>
     <img class="panorama" alt="" src="assets/{row.landscape}.jpg"><div class="shade"></div>
-    <header><img alt="" src="icons/128.png">Account Switch</header>
+    <header><img alt="" src="icons/128.png"><div><small>Codex and Antigravity</small>Account Switcher</div></header>
     <article><h1>{row.headline}<br><span>{row.highlight}</span></h1>
       <p>{row.detail}</p></article>
     <footer><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/>
       <path d="M8 21H16M12 21V17"/></svg>Windows x64 &nbsp;·&nbsp; Local connector required</footer>
-    <iframe src="{source}" title="Account Switch"></iframe></body></html>"""
+    <iframe src="{source}" title="Codex and Antigravity Account Switcher"></iframe></body></html>"""
 
 
 def settle(body):

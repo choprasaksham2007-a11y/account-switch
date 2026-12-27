@@ -110,7 +110,7 @@ def page(info=None):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Privacy · Account Switch</title>
+<title>Privacy · Codex and Antigravity Account Switcher</title>
 <style>
 body{margin:0;background:#f4f7fd;font:16px/1.6 system-ui,sans-serif;color:#192742}
 main{max-width:860px;margin:0 auto;background:white;padding:clamp(18px,6vw,68px);overflow-wrap:anywhere}
@@ -121,7 +121,7 @@ a{color:#163fb5;text-underline-offset:3px}td,th{padding:12px;vertical-align:top;
 th{background:#edf3ff}table{border-collapse:collapse;font-size:.94rem}li+li{margin-top:12px}ul{padding-left:1.2em}
 code{font-size:.92em;background:#f1f4fa}td:first-child{width:30%;font-weight:600}
 @media(max-width:540px){td,th{padding:8px}td:first-child{width:34%}}
-</style></head><body><main><header>ACCOUNT SWITCH</header>""" +
+</style></head><body><main><header>Codex and Antigravity Account Switcher</header>""" +
             '\n'.join(blocks)+'</main></body></html>\n').encode('utf8')
 
 def check_files(folder,info):

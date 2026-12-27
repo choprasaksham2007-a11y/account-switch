@@ -2,7 +2,7 @@ name: Windows tests
 
 on:
   push:
-    branches: [main, 'release/0.4.0']
+    branches: [main, 'release/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -109,7 +109,7 @@ jobs:
       - name: Build both ZIPs, extract them and check desktop startup
         run: python tools/github_release.py --out dist/github
       - name: Chrome to Rust, five encrypted accounts and simulated restarts
-        run: python tests/flow_qa.py dist/github/Account-Switch-Chrome-Windows-x64.zip
+        run: python tests/flow_qa.py dist/github/Codex-and-Antigravity-Account-Switcher-Chrome-Windows-x64.zip
       - name: Build the local download, demo and store test fixtures
         run: |
           $PSNativeCommandUseErrorActionPreference = $true

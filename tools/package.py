@@ -189,14 +189,14 @@ def main():
         files["preview.py"]=src["tools/preview.py"].replace(b"PREVIEW_SHA256",digest.encode())
         files["Start download preview.cmd"]=b'@echo off\r\npython "%~dp0preview.py"\r\nif errorlevel 1 pause\r\n'
         files["Preview Codex wallpapers.cmd"]=b'@echo off\r\necho Bring Codex to the front. Five click-through pictures will appear for 8 seconds each.\r\necho Switching away pauses the preview. It ends within one minute. No installation or login changes.\r\n"%~dp0Account-Switch-Setup.exe" --preview-wallpaper\r\n'
-        files["START HERE.txt"]=("""Account Switch   /   Windows x64   /   Private preview
+        files["START HERE.txt"]=("""Codex and Antigravity Account Switcher   /   Windows x64   /   Private preview
 
 Want to try just the Windows wallpaper? Extract this ZIP, verify the
 included setup and open Preview Codex wallpapers.cmd. Bring Codex to the
 front. Five images appear for eight seconds each and vanish automatically.
 No install, login access or settings change is needed for the preview.
 
-Version 0.4.0 uses the same private Chrome ID and local profile store.
+Version 0.4.1 uses the same private Chrome ID and local profile store.
 For an upgrade, disable the older unpacked extension in Chrome, close its
 tabs, and run the new setup. Update your unpacked folder with the files in
 the extension subfolder and re-enable it. Keep a single copy enabled.
@@ -204,7 +204,7 @@ Setup leaves your active login alone. 0.1.x cannot read all new settings.
 
 1. Extract the whole ZIP to a permanent folder. Open chrome://extensions in
    Chrome, enable Developer mode and choose Load unpacked. Choose the
-   extension subfolder. Pin Account Switch in the Chrome toolbar.
+   extension subfolder. Pin Account Switcher in the Chrome toolbar.
 
 2. For normal private use open the included Account-Switch-Setup.exe once.
    Check the origin in the confirmation against the extension ID below.
@@ -218,7 +218,7 @@ Setup leaves your active login alone. 0.1.x cannot read all new settings.
    server stops after one download. No public download is configured.
    Use only the bundled setup if the preview server isn't running.
 
-3. Reopen Account Switch and choose Add account. Register the current login
+3. Reopen Account Switcher and choose Add account. Register the current login
    first. Add another account using the normal Codex browser sign-in. To
    preview the UI without the connector, choose Try demo on the setup screen.
 

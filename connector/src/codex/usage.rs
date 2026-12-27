@@ -1,5 +1,5 @@
 //! Quota and opt-in expiring credits. Usage and redemptions use the installed CLI.
-use super::{Warm, auth::Credential, rpc::Server};
+use super::{Reader, auth::Credential, rpc::Server};
 use crate::platform::{atomic_write, reject_links};
 use anyhow::{Context, Result, anyhow, ensure};
 use chrono::{DateTime, SecondsFormat, Utc};
@@ -231,12 +231,19 @@ pub fn usage(
     home: &Path,
     reset: Option<&AtomicBool>,
     log_dir: &Path,
-    reuse: Option<&Warm>,
+    mut reuse: Option<&mut Reader>,
+    expected_key: &str,
 ) -> Result<Value> {
     let initial = Credential::read(home)?;
+    ensure!(
+        initial.key == expected_key,
+        "Different login detected. Register the current account."
+    );
     // A disconnected idle process can be replaced before any quota read or
     // redemption. Never replay a failed usage request or a credit operation.
-    let ready = reuse.and_then(|pool| pool.take(home, &initial));
+    let ready = reuse
+        .as_deref_mut()
+        .and_then(|reader| reader.take(home, &initial));
     let (mut server, account) = if let Some(mut server) = ready {
         match server.account() {
             Ok(account) => (server, account),

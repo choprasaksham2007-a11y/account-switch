@@ -15,7 +15,7 @@ use std::{
     time::Duration,
 };
 use windows_sys::Win32::{
-    Foundation::{ERROR_SHARING_VIOLATION, HANDLE, LocalFree},
+    Foundation::{ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, HANDLE, LocalFree},
     Security::{
         Authorization::{
             ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW,
@@ -25,8 +25,8 @@ use windows_sys::Win32::{
         SECURITY_ATTRIBUTES, SetFileSecurityW, TOKEN_QUERY, TOKEN_USER, TokenUser,
     },
     Storage::FileSystem::{
-        CreateDirectoryW, FILE_ATTRIBUTE_REPARSE_POINT, MOVEFILE_REPLACE_EXISTING,
-        MOVEFILE_WRITE_THROUGH, MoveFileExW,
+        CreateDirectoryW, FILE_ATTRIBUTE_REPARSE_POINT, GetFileAttributesW,
+        INVALID_FILE_ATTRIBUTES, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
     },
     System::Threading::{GetCurrentProcess, OpenProcessToken},
     UI::WindowsAndMessaging::{
@@ -136,8 +136,21 @@ pub(super) fn require_local(path: &Path) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn is_reparse(meta: &fs::Metadata) -> bool {
-    meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+/// Query each component in order. GetFileAttributesW reports attributes of
+/// the link itself. Preserve standard-library path handling on long paths.
+/// https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-getfileattributesw
+pub(super) fn is_reparse(path: &Path) -> io::Result<bool> {
+    let value = wide(path.as_os_str());
+    if value.len() >= 260 {
+        return fs::symlink_metadata(path)
+            .map(|m| m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0);
+    }
+    // SAFETY: require_local has rejected embedded NULs and the buffer is terminated.
+    let attrs = unsafe { GetFileAttributesW(value.as_ptr()) };
+    if attrs == INVALID_FILE_ATTRIBUTES {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(attrs & FILE_ATTRIBUTE_REPARSE_POINT != 0)
 }
 
 /// Memory returned by Windows for a SID string or a security descriptor.
@@ -239,9 +252,15 @@ pub(super) fn restrict(path: &Path, dir: bool) -> Result<()> {
 pub(super) fn replace(source: &Path, destination: &Path) -> io::Result<()> {
     let from = wide(source.as_os_str());
     let to = wide(destination.as_os_str());
-    for delay in [0, 10, 20, 40, 80, 160] {
+    // File watchers and short-lived readers can return access denied as
+    // well as a sharing violation during an atomic rename. Retry only the
+    // same rename. Never remove the old file or relax its permissions.
+    for delay in [0, 3, 8, 20, 40, 80, 160] {
         if delay > 0 {
             thread::sleep(Duration::from_millis(delay));
+            for path in [source, destination] {
+                super::reject_links(path).map_err(io::Error::other)?;
+            }
         }
         // SAFETY: separate, NUL-terminated buffers; never allow cross-volume copy.
         let result = unsafe {
@@ -253,7 +272,10 @@ pub(super) fn replace(source: &Path, destination: &Path) -> io::Result<()> {
         };
         match result {
             Err(ref e)
-                if e.raw_os_error() == Some(ERROR_SHARING_VIOLATION as i32) && delay < 160 =>
+                if matches!(
+                    e.raw_os_error().map(|v| v as u32),
+                    Some(ERROR_SHARING_VIOLATION | ERROR_ACCESS_DENIED)
+                ) && delay < 160 =>
             {
                 continue;
             }
@@ -276,6 +298,56 @@ mod tests {
             assert!(require_local(Path::new(path)).is_err());
         }
         assert!(require_local(Path::new(r"\\?\C:\sample path\测试")).is_ok());
+    }
+    #[test]
+    fn directory_junction_rejected_before_writing() -> Result<()> {
+        use std::os::windows::process::CommandExt;
+        let temp = tempfile::tempdir()?;
+        let target = temp.path().join("real");
+        let link = temp.path().join("link");
+        fs::create_dir(&target)?;
+        let shell = PathBuf::from(std::env::var_os("SystemRoot").unwrap())
+            .join("System32/WindowsPowerShell/v1.0/powershell.exe");
+        let status=std::process::Command::new(shell)
+            .args(["-NoProfile","-NonInteractive","-Command",
+                "$ErrorActionPreference='Stop'; New-Item -ItemType Junction -Path $env:AS_TEST_LINK -Target $env:AS_TEST_DIR | Out-Null"])
+            .env("AS_TEST_LINK",&link).env("AS_TEST_DIR",&target)
+            .creation_flags(0x08000000).status()?;
+        assert!(status.success());
+        assert!(is_reparse(&link)?);
+        assert!(super::super::atomic_write(&link.join("probe"), b"test").is_err());
+        assert!(!target.join("probe").exists());
+        fs::remove_dir(&link)?;
+        assert!(target.is_dir());
+        Ok(())
+    }
+    #[test]
+    fn busy_destination_retries_without_discarding_committed_data() -> Result<()> {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("quota.json");
+        super::super::atomic_write(&path, b"old")?;
+        let busy = || {
+            fs::OpenOptions::new()
+                .read(true)
+                .share_mode(FILE_SHARE_READ)
+                .open(&path)
+        };
+        let locked = busy()?;
+        let release = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(60));
+            drop(locked)
+        });
+        super::super::atomic_write(&path, b"saved")?;
+        release.join().unwrap();
+        assert_eq!(fs::read(&path)?, b"saved");
+        let locked = busy()?;
+        assert!(super::super::atomic_write(&path, b"partial").is_err());
+        assert_eq!(fs::read(&path)?, b"saved");
+        assert_eq!(fs::read_dir(temp.path())?.count(), 1);
+        drop(locked);
+        Ok(())
     }
     #[test]
     fn exported_file_has_protected_single_user_acl() -> Result<()> {

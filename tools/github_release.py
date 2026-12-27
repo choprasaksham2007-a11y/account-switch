@@ -15,8 +15,8 @@ DESKTOP = "Account-Switch-Desktop.exe"
 DLL = "WebView2Loader.dll"
 # Microsoft.Web.WebView2 1.0.3800.47, build/native/x64/WebView2Loader.dll.
 LOADER_SHA = "86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5"
-DESKTOP_ZIP = "Account-Switch-Desktop-Windows-x64.zip"
-CHROME_ZIP = "Account-Switch-Chrome-Windows-x64.zip"
+DESKTOP_ZIP = "Codex-and-Antigravity-Account-Switcher-Desktop-Windows-x64.zip"
+CHROME_ZIP = "Codex-and-Antigravity-Account-Switcher-Chrome-Windows-x64.zip"
 
 def metadata(desktop):
     cmd = ["cargo", "metadata", "--locked", "--format-version", "1",
@@ -27,7 +27,7 @@ def metadata(desktop):
 
 def third_party(crates):
     text = [
-        "Rust dependency licenses and notices for Account Switch " + VERSION,
+        "Rust dependency licenses and notices for Codex and Antigravity Account Switcher " + VERSION,
         "Source for each unmodified dependency is available at the address below.",
         "The Rust toolchain is available from https://www.rust-lang.org/.",
     ]
@@ -57,9 +57,9 @@ def loader(crates):
 
 def guide(repo, desktop, setup_hash, signer=None):
     trust = ("Windows publisher certificate " + signer + "." if signer
-             else "The Account Switch executables are unsigned.")
+             else "The Account Switcher executables are unsigned.")
     boilerplate = f"""
-Account Switch {VERSION} for Windows x64 | {repo}
+Codex and Antigravity Account Switcher {VERSION} for Windows x64 | {repo}
 Independent open-source project. {trust}
 Use only files you trust. Check SHA256SUMS.txt on the release page before running.
 Use your own accounts and follow each provider's rules. Never share login files,
@@ -74,14 +74,14 @@ Settings on upgrades. A switch can close and restart Codex, ending active
 tasks. Save work first. Forced exit is optional and can lose unsaved data.
 """
     if desktop:
-        steps = f"""ACCOUNT SWITCH  /  WINDOWS DESKTOP
+        steps = f"""CODEX AND ANTIGRAVITY ACCOUNT SWITCHER  /  WINDOWS DESKTOP
 
 1. Extract the whole ZIP to a permanent folder. Keep {DLL} beside
    {DESKTOP}. The Microsoft Edge WebView2 Runtime is required.
    https://developer.microsoft.com/microsoft-edge/webview2/
 2. Open {DESKTOP}. No Chrome extension, setup or administrator
    access is required. Choose Try the demo to explore with fictional profiles.
-3. Keep Account Switch open or minimized for the wallpaper overlay, widget,
+3. Keep Account Switcher open or minimized for the wallpaper overlay, widget,
    tray and optional usage monitoring. You can also enable Keep running in the
    tray when closed. Choose Quit in the tray to stop it completely.
 4. To update, quit the app and extract the new version to a fresh folder.
@@ -89,7 +89,7 @@ tasks. Save work first. Forced exit is optional and can lose unsaved data.
    your saved profiles on the PC.
 """
     else:
-        steps = f"""ACCOUNT SWITCH  /  CHROME EXTENSION AND RUST CONNECTOR
+        steps = f"""CODEX AND ANTIGRAVITY ACCOUNT SWITCHER  /  CHROME EXTENSION AND RUST CONNECTOR
 
 1. Extract the whole ZIP to a permanent folder. In Chrome 120 or later, open
    chrome://extensions, enable Developer mode and choose Load unpacked.
@@ -99,7 +99,7 @@ tasks. Save work first. Forced exit is optional and can lose unsaved data.
    or click Connect Codex to request the same file from this GitHub release.
    Chrome cannot run the installer for you. Confirm the Windows setup prompt.
    Setup SHA-256: {setup_hash}
-3. Open Account Switch from Chrome's Extensions menu and check the connection.
+3. Open Account Switcher from Chrome's Extensions menu and check the connection.
    Keep the extension folder in place. If updating, disable the old unpacked
    copy, run the new connector setup, then load the matching extension folder.
 4. To remove, remove the extension from Chrome and run the included setup with
@@ -176,7 +176,7 @@ def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--out",type=Path,default=ROOT/"dist"/("github-"+VERSION))
     parser.add_argument("--repo",default=REPOSITORY,help="HTTPS GitHub repository that will host the setup")
-    parser.add_argument("--signed-dir",type=Path,help="Folder containing the two timestamped Account Switch executables")
+    parser.add_argument("--signed-dir",type=Path,help="Folder containing the two timestamped Account Switcher executables")
     parser.add_argument("--publisher",help="Windows signer certificate thumbprint for the pair")
     args = parser.parse_args()
     if bool(args.signed_dir) != bool(args.publisher):

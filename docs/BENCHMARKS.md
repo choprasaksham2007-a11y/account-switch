@@ -1,4 +1,50 @@
-# Account Switch performance
+# Codex and Antigravity Account Switcher performance
+
+## 0.4.1 compared with 0.4.0 and the original Windows engine
+
+We timed a batch of five simulated Codex profiles, then repeated it with the same manager process. The table shows median time until all five results were saved. Every worker made a new request on every refresh.
+
+| Engine and storage | First batch | Repeat | New CLI processes on repeat |
+| --- | ---: | ---: | ---: |
+| [Original 0.2.7](https://github.com/liuzhao1225/codex-account-switcher/releases/tag/v0.2.7), files | 617 ms | 543 ms | 0 |
+| Account Switch 0.4.0, encrypted | 619 ms | 618 ms | 4 |
+| Account Switcher 0.4.1, encrypted, default settings | 601 ms | 605 ms | 4 |
+| Account Switcher 0.4.1, encrypted, **Faster repeat refreshes** on | 602 ms | 563 ms | 0 |
+| Account Switcher 0.4.1, legacy file storage, **Faster repeat refreshes** on | 590 ms | 550 ms | 0 |
+
+The original finished repeat checks sooner in this test. With Windows protection on, enabling reader reuse saved about 42 ms relative to the new default. The 13 ms gap between the two storage modes on repeat is small. Keep protection enabled. None of these figures measures a real account switch.
+
+### How the comparison worked
+
+- We ran the original Swift worker from its Windows release. All 41 runtime components matched the official 0.2.7 distribution. We used optimized builds of the Rust engines with a test entry point that selected a temporary store. The original uses files. The new Windows store uses DPAPI by default. We also measured a legacy file store using fictional accounts.
+- Both engines used the same local executable standing in for the provider CLI. One profile waited 520 ms, four waited 180 ms. Every profile had a distinct workspace. The harness supplied no usable login and made no live billing or usage requests. The original could not construct a billing request without an access token. The comparison stopped at the quota save.
+- We started each manager worker before timing. The first request triggered the original host's initialization and automatic refresh, or the Rust engine's manual refresh on a prepared store. The second request used each host's normal manual refresh command. The harness observed file timestamps every 2 ms and validated the saved rows and request counts. Application startup, final screen rendering and account switching are excluded.
+- One warm-up round preceded nine measured rounds. We rotated the execution order. These are observations on one Windows x64 laptop with a separate local test harness. Small differences can change with system load. The sample times do not establish a general performance ranking.
+
+<details>
+<summary>Raw timings in milliseconds, first / repeat</summary>
+
+| Run | Original | 0.4.0 | 0.4.1 default | 0.4.1 reuse | 0.4.1 file reuse |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 617.24 / 542.65 | 614.95 / 625.31 | 600.44 / 632.48 | 601.81 / 562.92 | 581.91 / 549.58 |
+| 2 | 616.48 / 604.61 | 622.80 / 612.95 | 605.45 / 609.65 | 603.08 / 569.12 | 598.86 / 549.50 |
+| 3 | 613.60 / 542.14 | 616.65 / 611.14 | 593.29 / 594.73 | 609.75 / 563.30 | 590.19 / 547.00 |
+| 4 | 615.91 / 542.22 | 619.40 / 620.18 | 600.76 / 610.22 | 603.79 / 559.32 | 591.08 / 547.87 |
+| 5 | 616.89 / 542.47 | 612.91 / 612.81 | 595.06 / 598.47 | 599.19 / 559.34 | 590.36 / 548.84 |
+| 6 | 621.91 / 541.88 | 624.66 / 617.52 | 604.70 / 609.12 | 602.30 / 560.33 | 585.39 / 551.67 |
+| 7 | 617.45 / 548.00 | 630.08 / 627.35 | 598.82 / 604.68 | 592.33 / 564.25 | 588.97 / 551.94 |
+| 8 | 616.58 / 543.19 | 617.69 / 618.09 | 602.68 / 600.86 | 603.41 / 565.90 | 584.27 / 547.16 |
+| 9 | 618.48 / 543.75 | 626.58 / 610.96 | 609.07 / 602.30 | 598.84 / 562.69 | 591.55 / 552.11 |
+
+</details>
+
+### Reproduce the included offline test
+
+The bundled Rust test measures serial and parallel reads within Account Switcher. It also checks five process reuses, a changed login, idle expiry, protected file cleanup and retaining the last good reading on failure. The separate cross-project measurement above is not part of this command.
+
+```powershell
+cargo test --manifest-path connector/Cargo.toml --features desktop --locked five_profile_refresh -- --nocapture
+```
 
 ## 0.4.0 observed live refresh
 
@@ -8,7 +54,7 @@ No account was switched. Live billing, automatic resets, monitoring and automati
 
 ## 0.4.0 usage refresh on Windows x64
 
-The same Rust engine read five fictional profiles on one Windows laptop. A disposable provider executable used the usual JSON Lines protocol, waiting 180 ms for four replies and 520 ms for the fifth. The control ran the same accounts individually. The parallel run started a full batch and polled the Rust state every 15 ms. Both used the real file store, credential checks, Windows DPAPI staging and process launches. The first result here is the first partial state observed by the benchmark. The interface normally polls every 120 ms.
+The same Rust engine read five fictional profiles on one Windows laptop. A disposable provider executable used the usual JSON Lines protocol, waiting 180 ms for four replies and 520 ms for the fifth. The control ran the same accounts individually. The parallel run started a full batch and polled the Rust state every 15 ms. Both used the real file store, credential checks, Windows DPAPI staging and process launches. The first result here is the first partial state observed by the benchmark. The 0.4.0 interface polled every 120 ms. In 0.4.1 a completed reading wakes the waiting dashboard.
 
 | Run | Serial control | First result in parallel | All five in parallel |
 | --- | ---: | ---: | ---: |
@@ -97,7 +143,7 @@ These component measurements exclude Chrome messaging, the full upstream applica
 
 ## Reproduce
 
-With the Microsoft Store desktop app installed, run from the Account Switch source directory in PowerShell. Use a release build from this source tree.
+With the Microsoft Store desktop app installed, run from the Account Switcher source directory in PowerShell. Use a release build from this source tree.
 
 ```powershell
 Set-Location connector

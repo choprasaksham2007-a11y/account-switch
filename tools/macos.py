@@ -1,4 +1,4 @@
-"""Build universal Account Switch Desktop and Chrome packages on a Mac."""
+"""Build universal Codex and Antigravity Account Switcher Desktop and Chrome packages on a Mac."""
 import argparse
 import json
 import os
@@ -13,10 +13,10 @@ from package import CONNECTOR, DEV_ID, ROOT, VERSION, source, extension, sha
 from github_release import third_party, REPOSITORY
 
 ARCHES = ("aarch64-apple-darwin", "x86_64-apple-darwin")
-MAC_ZIP = "Account-Switch-Chrome-macOS-universal.zip"
-APP_ZIP = "Account-Switch-Desktop-macOS-universal.zip"
-DESKTOP = "Account Switch"
-SETUP = "Account Switch Setup"
+MAC_ZIP = "Codex-and-Antigravity-Account-Switcher-Chrome-macOS-universal.zip"
+APP_ZIP = "Codex-and-Antigravity-Account-Switcher-Desktop-macOS-universal.zip"
+DESKTOP = "Codex and Antigravity Account Switcher"
+SETUP = "Codex and Antigravity Account Switcher Setup"
 BUNDLE = "com.accountswitch"
 CHECKS = "SHA256SUMS-macOS.txt"
 
@@ -58,8 +58,8 @@ def dashboard(web):
     policy = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
               "font-src 'self'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; "
               "frame-src 'none'; form-action 'none'; base-uri 'none'")
-    template = read("popup.html").replace('<title>Account Switch</title>',
-        f'<meta name="app-version" content="{VERSION}">\n  <title>Account Switch</title>')
+    template = read("popup.html").replace('<title>Codex and Antigravity Account Switcher</title>',
+        f'<meta name="app-version" content="{VERSION}">\n  <title>Codex and Antigravity Account Switcher</title>')
     template = template.replace('<meta charset="utf-8">',
         f'<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="{policy}">')
     template = template.replace('<script type="module" src="popup.js"></script>', '<script defer src="dashboard.js"></script>')
@@ -178,7 +178,7 @@ def main():
         if config.notary_profile:
             notarize(app,target,config.notary_profile)
         if desktop:
-            steps="Move Account Switch.app to Applications and open it. Chrome is optional."
+            steps="Move Codex and Antigravity Account Switcher.app to Applications and open it. Chrome is optional."
         else:
             files=extension(source(),REPOSITORY+"/releases/download/v"+VERSION+"/Account-Switch-Setup.exe")
             for name,data in files.items():
@@ -186,9 +186,9 @@ def main():
                 path.parent.mkdir(exist_ok=True, parents=True)
                 path.write_bytes(data)
             steps=("Keep this folder. In Chrome, load the extension subfolder using Load unpacked in "
-                   "Developer mode. Open Account Switch Setup.app once to approve the local connection.")
+                   "Developer mode. Open Codex and Antigravity Account Switcher Setup.app once to approve the local connection.")
         signature="Developer ID signed and notarized" if config.notary_profile else "Developer build without Apple notarization"
-        (folder/"README.txt").write_text(f"Account Switch {VERSION} for macOS 14 or later. {signature}.\n"
+        (folder/"README.txt").write_text(f"Codex and Antigravity Account Switcher {VERSION} for macOS 14 or later. {signature}.\n"
             f"{steps}\nIf macOS blocks opening, keep Gatekeeper on. Use a trusted signed build or build locally.\n"
             "Finish work before switching. Codex Desktop restarts and its tasks can stop.\n"
             "New stores use a local Keychain key. Quit other managers first. Use only your own authorized accounts.\n"

@@ -8,7 +8,7 @@ pub(crate) mod billing;
 mod rpc;
 mod usage;
 mod warm;
-pub(crate) use warm::Warm;
+pub(crate) use warm::{CAPACITY, LEASE, Reader, Warm};
 
 use crate::platform;
 use anyhow::{Context, Result, ensure};

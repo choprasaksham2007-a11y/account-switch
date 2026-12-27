@@ -95,18 +95,18 @@ pub(super) fn hello() -> Result<()> {
         let ready = UserConsentVerifier::CheckAvailabilityAsync()?.join()?;
         ensure!(
             ready == UserConsentVerifierAvailability::Available,
-            "Windows Hello is unavailable. Use the Account Switch PIN."
+            "Windows Hello is unavailable. Use the Account Switcher PIN."
         );
         let window = GetForegroundWindow();
         ensure!(
             !window.0.is_null(),
-            "Open Account Switch and try Windows Hello again."
+            "Open Account Switcher and try Windows Hello again."
         );
         let interop = factory::<UserConsentVerifier, IUserConsentVerifierInterop>()?;
         let op: IAsyncOperation<UserConsentVerificationResult> = interop
             .RequestVerificationForWindowAsync(
                 window,
-                &HSTRING::from("Confirm your identity to open Account Switch"),
+                &HSTRING::from("Confirm your identity to open Account Switcher"),
             )?;
         ensure!(
             op.join()? == UserConsentVerificationResult::Verified,

@@ -29,7 +29,7 @@ if (Test-Path -LiteralPath $destination) {
 if (!$PSCmdlet.ShouldProcess($destination, 'Sign and timestamp a copy of the Windows executable')) {return}
 [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($destination)) | Out-Null
 [System.IO.File]::Copy($inputFile.FullName, $destination, $false)
-& $tool sign /sha1 $Thumbprint /fd SHA256 /tr $TimestampUrl.AbsoluteUri /td SHA256 /d 'Account Switch' $destination
+& $tool sign /sha1 $Thumbprint /fd SHA256 /tr $TimestampUrl.AbsoluteUri /td SHA256 /d 'Codex and Antigravity Account Switcher' $destination
 if ($LASTEXITCODE -ne 0) {throw 'Signing or timestamping failed. Do not distribute this file.'}
 & $tool verify /pa /tw /v $destination
 if ($LASTEXITCODE -ne 0) {throw 'Signature verification failed.'}

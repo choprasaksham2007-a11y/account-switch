@@ -60,7 +60,7 @@ fn encode(password: &str, bytes: &mut Vec<u8>) -> Result<Vec<u8>> {
 fn decode(password: &str, bytes: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
     ensure!(
         (HEADER + 16..=MAX).contains(&bytes.len()) && bytes.starts_with(MAGIC),
-        "Invalid Account Switch backup."
+        "Invalid Account Switcher backup."
     );
     let (header, payload) = bytes.split_at(HEADER);
     let mut plain = Zeroizing::new(payload.to_vec());

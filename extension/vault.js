@@ -92,7 +92,7 @@ export function vaultViews(ui){
             const pin=input.value;input.value='';
             send('security',{action:'unlock',pin,confirmed:true},'home');
         };
-        const head=el('header','brand',icon('lock'),el('h1','grow','Account Switch'));
+        const head=el('header','brand',icon('lock'),el('h1','grow','Account Switcher'));
         const pane=div('pane inset lock-screen',span('lock-mark',icon('lock')),el('h2','',t('locked')),form);
         queueMicrotask(()=>{if(input.isConnected)input.focus({preventScroll:true});});
         return [head,pane];

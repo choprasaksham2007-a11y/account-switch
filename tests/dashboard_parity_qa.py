@@ -1,4 +1,4 @@
-"""Exercise 0.4.0 controls and privacy with isolated, fictional browser fixtures.
+"""Exercise 0.4.1 controls and privacy with isolated, fictional browser fixtures.
 
 Run python -B tests/dashboard_parity_qa.py [--screenshots DIR].
 No browser account, native messaging, actual desktop app or network service is used.
@@ -35,6 +35,7 @@ async function initialize(){
     state.settings.highlightPointer=false;
     state.platform=mac?'macos':'windows';
     state.capabilities.fastRefresh=true;
+    state.capabilities.waitRefresh=true;
     state.security.encrypted=true;
     const [first,second,third]=state.accounts;
     window.bill={checkedAt:date(-1),active:true,plan:'Team',willRenew:true,
@@ -51,7 +52,7 @@ async function initialize(){
     window.art=STORED_JPEG;
     window.model=state;
 }
-const api={id:'fixture',getManifest:()=>({version:'0.4.0'}),onMessage:{addListener(fn){window.eventFromHost=fn;}},
+const api={id:'fixture',getManifest:()=>({version:'0.4.1'}),onMessage:{addListener(fn){window.eventFromHost=fn;}},
     sendMessage:async msg=>{
         messages.push(msg);
         if(location.search.includes('offline'))return {ok:false,error:'Offline',disconnected:true};
@@ -65,6 +66,9 @@ const api={id:'fixture',getManifest:()=>({version:'0.4.0'}),onMessage:{addListen
                 window.pollNumber=0;
                 window.only=msg.id;
                 break;
+            case 'waitrefresh':
+                if (msg.op==='waitrefresh') await new Promise(resolve=>setTimeout(resolve,35));
+                // A finished refresh also returns the latest status.
             case 'status':
                 if(model.refreshing){
                     window.pollNumber++;
@@ -190,7 +194,16 @@ def desktop_checks(browser,origin,path):
     expect(s.loc('dialog')).to_contain_text('chatgpt.com')
     s.click('Cancel')
     assert not page.evaluate("messages.some(m=>m.op==='subscription'||m.op==='settings')")
+    s.control('keepReaders').click()
+    expect(s.loc('dialog')).to_contain_text('60 seconds')
+    s.click('Cancel')
+    assert not page.evaluate("messages.some(m=>m.op==='settings')")
+    s.consent('keepReaders')
+    assert page.evaluate('model.settings.keepReaders===true')
+    s.control('keepReaders').click()
+    assert page.evaluate('model.settings.keepReaders===false')
     s.consent('liveBilling')
+    expect(s.control('keepReaders')).to_be_disabled()
     s.control('highlightPointer').click()
     assert page.evaluate('model.settings.highlightPointer===true')
     for name in ('low','window','badge','hideOnClose'):
@@ -349,7 +362,7 @@ def mac_checks(browser,origin,path):
     s.close()
     s=Fixture(browser,origin,mac=True,native=False,width=398,height=510,surface='popup.html')
     s.page.goto(origin+'popup.html?offline=1')
-    expect(s.loc('.welcome')).to_contain_text('Account Switch Setup.app')
+    expect(s.loc('.welcome')).to_contain_text('Codex and Antigravity Account Switcher Setup.app')
     assert 'Windows' not in s.loc('.welcome').inner_text()
     s.close()
     print('PASS macOS menu, security, backups, profile controls and Chrome setup guidance')
@@ -384,9 +397,10 @@ def refresh_checks(browser,origin):
         assert p.evaluate("!!model.refreshing && model.refreshing.done===1 && !document.querySelector('#app').inert")
         f.click('Refresh usage')
         assert p.evaluate("messages.filter(m=>m.op==='startrefresh').length===1")
+        assert p.evaluate("messages.some(m=>m.op==='waitrefresh'&&m.seen===0)")
         p.evaluate("window.finishRefresh=true")
         p.wait_for_function("()=>!model.refreshing&&!document.querySelector('#message .spinner')")
-        assert p.evaluate("messages.filter(m=>m.op==='status').length>=3")
+        assert p.evaluate("messages.filter(m=>['status','waitrefresh'].includes(m.op)).length>=3")
         assert p.evaluate("!messages.some(m=>['switch','security'].includes(m.op))")
         f.close()
     print('PASS partial quota state, manual refresh deduplication, no interface lock, desktop and Chrome')

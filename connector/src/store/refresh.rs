@@ -4,7 +4,7 @@
 use super::*;
 use std::{
     sync::{
-        Arc, Mutex,
+        Arc, Condvar, Mutex,
         atomic::{AtomicUsize, Ordering},
         mpsc,
     },
@@ -12,11 +12,13 @@ use std::{
     time::Instant,
 };
 
-const MAX_WORKERS: usize = 5;
+const MAX_WORKERS: usize = codex::CAPACITY;
 #[derive(Default)]
 pub(crate) struct Progress {
     pub cancelled: AtomicBool,
     latest: Mutex<Option<Value>>,
+    changed: Condvar,
+    complete: AtomicBool,
     warm: Option<codex::Warm>,
 }
 impl Progress {
@@ -38,10 +40,21 @@ impl Progress {
             json!({"done":done,"total":total,"elapsedMs":start.elapsed().as_millis()});
         if let Ok(mut slot) = self.latest.lock() {
             *slot = Some(view);
+            self.changed.notify_all();
         }
     }
 }
 
+// The worker owns the writer lock until it finishes. Signal both errors
+// and success after that lock is released, including early returns.
+struct Completed<'a>(&'a Progress);
+impl Drop for Completed<'_> {
+    fn drop(&mut self) {
+        let _guard = self.0.latest.lock();
+        self.0.complete.store(true, Ordering::Release);
+        self.0.changed.notify_all();
+    }
+}
 pub(crate) struct Running {
     progress: Arc<Progress>,
     join: Option<thread::JoinHandle<Result<Value>>>,
@@ -56,9 +69,9 @@ impl Running {
         // Claim the writer before publishing the initial count. If another
         // manager is changing profiles, report busy without drawing stale data.
         let begin = Instant::now();
-        let lease = store.lock()?;
+        let lease = store.lock_with_readers(Some(pool))?;
         let mut db = store.read()?;
-        ensure!(!db.security.locked(), "Unlock Account Switch first.");
+        ensure!(!db.security.locked(), "Unlock Account Switcher first.");
         ensure!(
             !automatic || db.settings.monitor,
             "Background checks are disabled."
@@ -72,6 +85,8 @@ impl Running {
         let warm = !automatic && !db.security.has_pin() && !db.settings.auto_reset;
         if !warm {
             pool.clear();
+        } else if !db.settings.keep_readers || db.settings.live_billing {
+            pool.only_active(&store.active);
         }
         let progress = Arc::new(Progress {
             warm: warm.then(|| pool.clone()),
@@ -88,6 +103,7 @@ impl Running {
         let join = thread::Builder::new()
             .name("usage-batch".into())
             .spawn(move || {
+                let _complete = Completed(&watch);
                 let _guard = lease;
                 let done = writer.refresh_batch(&mut db, id, true, Some(&watch))?;
                 writer.save(&db)?;
@@ -109,8 +125,29 @@ impl Running {
     pub(crate) fn state(&self, store: &Store) -> Result<Value> {
         self.progress.state(store)
     }
+    /// Wait only if the UI already has the latest completion count. The
+    /// short upper bound also keeps other commands responsive on this port.
+    pub(crate) fn wait_for_change(&self, seen: usize) -> Result<()> {
+        let p = &self.progress;
+        let lock = p
+            .latest
+            .lock()
+            .map_err(|_| anyhow::anyhow!("Refresh stopped."))?;
+        let _guard = p
+            .changed
+            .wait_timeout_while(lock, std::time::Duration::from_millis(85), |snapshot| {
+                !p.complete.load(Ordering::Acquire)
+                    && !p.cancelled.load(Ordering::Acquire)
+                    && snapshot
+                        .as_ref()
+                        .is_some_and(|v| v["refreshing"]["done"].as_u64() == Some(seen as u64))
+            })
+            .map_err(|_| anyhow::anyhow!("Refresh stopped."))?;
+        Ok(())
+    }
     pub(crate) fn finished(&self) -> bool {
-        self.join.as_ref().is_none_or(|j| j.is_finished())
+        self.progress.complete.load(Ordering::Acquire)
+            || self.join.as_ref().is_none_or(|j| j.is_finished())
     }
     pub(crate) fn finish(mut self, cancel: bool) -> Result<Value> {
         if cancel {
@@ -185,28 +222,27 @@ impl Store {
         reuse: Option<&codex::Warm>,
     ) -> Result<Value> {
         let home = self.home(a.id);
-        let saved = if a.active && a.provider == Provider::Codex {
+        let mut reader = reuse
+            .filter(|_| a.provider == Provider::Codex)
+            .map(|pool| pool.checkout(if a.active { &self.active } else { &home }));
+        let mut saved = if a.active && a.provider == Provider::Codex {
             None
         } else {
-            Some(self.working(a, encrypted)?)
+            Some(self.working_for_read(a, encrypted, reader.as_mut())?)
         };
         let dir = saved
             .as_ref()
             .map_or(self.active.as_path(), vault::Working::path);
         let result = (|| match a.provider {
             Provider::Codex => {
-                ensure!(
-                    codex::identity(dir)?["key"] == a.key,
-                    "Different login detected. Register the current account."
-                );
                 if !a.active && self.active.join("auth.json").try_exists()? {
                     let live = codex::identity(&self.active)?;
                     ensure!(
                         live["key"] != a.key,
-                        "Login changed outside Account Switch. Register current."
+                        "Login changed outside Account Switcher. Register current."
                     );
                 }
-                let usage = codex::usage(dir, reset, &home, reuse.filter(|_| a.active))?;
+                let usage = codex::usage(dir, reset, &home, reader.as_mut(), &a.key)?;
                 ensure!(
                     codex::identity(dir)?["key"] == a.key,
                     "Profile changed during refresh."
@@ -215,7 +251,24 @@ impl Store {
             }
             Provider::Antigravity => ag::usage(dir, a.active, &a.key),
         })();
-        if let Some(profile) = saved {
+        if result.is_ok()
+            && let Some(r) = reader.take().filter(|r| r.ready())
+        {
+            // Reuse is optional. A failed suspension closes the CLI while the
+            // temporary home is still owned and cleaned by Working.
+            let staged = match saved.as_mut() {
+                Some(profile) => profile.suspend(),
+                None => Ok(None),
+            };
+            if let Ok(lease) = staged {
+                // Suspension already compared the entire current login with
+                // the original and removed the temporary file.
+                r.park(lease);
+                return result;
+            }
+        }
+        drop(reader);
+        if let Some(profile) = &saved {
             profile.sync()?;
         }
         result
@@ -254,6 +307,7 @@ impl Store {
         let warm = progress
             .and_then(|p| p.warm.as_ref())
             .filter(|_| !db.security.has_pin() && !auto);
+        let keep_saved = db.settings.keep_readers && !db.settings.live_billing;
         let mut consumed = 0u64;
         let mut done = 0;
         // Only the opt-in redemption step is serialized. Verification never
@@ -265,7 +319,16 @@ impl Store {
             |(index, a)| {
                 (
                     *index,
-                    self.read_usage(a, encrypted, auto.then_some(cancel), warm),
+                    self.read_usage(
+                        a,
+                        encrypted,
+                        auto.then_some(cancel),
+                        warm.filter(|_| {
+                            a.active
+                                || keep_saved
+                                    && jobs.iter().take(MAX_WORKERS).any(|(i, _)| i == index)
+                        }),
+                    ),
                 )
             },
             |(index, result)| {

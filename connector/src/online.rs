@@ -4,10 +4,8 @@ use anyhow::{Result, bail, ensure};
 use std::{io::Read, time::Duration};
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
-pub(crate) const RELEASES: &str =
-    "https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/latest";
-const LATEST: &str =
-    "https://api.github.com/repos/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/latest";
+pub(crate) const RELEASES: &str = "https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/latest";
+const LATEST: &str = "https://api.github.com/repos/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/latest";
 const SUBSCRIPTION: &str = "https://chatgpt.com/backend-api/subscriptions?account_id=";
 const MAX: u64 = 1_048_576;
 

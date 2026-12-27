@@ -50,12 +50,12 @@ pub fn reject_links(path: &Path) -> Result<()> {
         if matches!(component, Component::RootDir | Component::Prefix(_)) {
             continue;
         }
-        match fs::symlink_metadata(&cursor) {
-            Ok(meta) => {
-                #[cfg(windows)]
-                let linked = os::is_reparse(&meta);
-                #[cfg(unix)]
-                let linked = meta.file_type().is_symlink();
+        #[cfg(windows)]
+        let attrs = os::is_reparse(&cursor);
+        #[cfg(unix)]
+        let attrs = fs::symlink_metadata(&cursor).map(|m| m.file_type().is_symlink());
+        match attrs {
+            Ok(linked) => {
                 ensure!(
                     !linked,
                     "Refusing a symbolic link or junction in account storage."
@@ -152,7 +152,7 @@ fn native_manifest(extension_id: &str, binary: &Path) -> Result<Vec<u8>> {
     );
     Ok(serde_json::to_vec_pretty(&serde_json::json!({
         "name": crate::HOST,
-        "description": "Account Switch local connector",
+        "description": "Codex and Antigravity Account Switcher local connector",
         "path": binary.to_str().context("Unsupported installation path.")?,
         "type": "stdio",
         "allowed_origins": [format!("chrome-extension://{extension_id}/")],
@@ -172,7 +172,7 @@ pub fn install(extension_id: &str) -> Result<PathBuf> {
         let source = fs::read(current)?;
         if !binary.is_file() || fs::read(&binary)? != source {
             write_file(&binary, &source, true)
-                .context("Cannot update the connector. Close Account Switch and try again.")?;
+                .context("Cannot update the connector. Close Account Switcher and try again.")?;
             ensure!(
                 fs::read(&binary)? == source,
                 "Connector verification failed."

@@ -14,8 +14,8 @@ The script builds the connector first and the standalone application with `--fea
 
 | Output | Contents |
 | --- | --- |
-| `Account-Switch-Desktop-Windows-x64.zip` | Standalone EXE with embedded UI, WebView2 loader, license notices and instructions. |
-| `Account-Switch-Chrome-Windows-x64.zip` | Unpacked extension folder, native setup, instructions and notices. |
+| `Codex-and-Antigravity-Account-Switcher-Desktop-Windows-x64.zip` | Standalone EXE with embedded UI, WebView2 loader, license notices and instructions. |
+| `Codex-and-Antigravity-Account-Switcher-Chrome-Windows-x64.zip` | Unpacked extension folder, native setup, instructions and notices. |
 | `Account-Switch-Setup.exe` | Byte-for-byte copy of the bundled connector for the Connect Codex button. |
 | `SHA256SUMS.txt` | SHA-256 digests of both ZIPs and the setup file. |
 
@@ -60,7 +60,7 @@ The packager builds the optimized executable and checks the reported version and
 | `Account-Switch-Windows.zip` | Private unpacked Chrome build plus Windows setup. Includes the development extension, a single-download loopback helper and a timed wallpaper preview. Keep the extension assets next to setup when invoking the preview. |
 | `Account-Switch-Setup.exe` | Same private file carried inside the Windows ZIP. No silent install option. |
 | `Account-Switch-Demo.html` | Local preview with fictional accounts. Contains no network client or native host. |
-| `Account-Switch-Store-DRAFT.zip` | Initial dashboard draft with manifest at ZIP root, no development key, no native binary and no installer URL. Draft version 0.0.1 reserves 0.2.1 for the paired build. |
+| `Account-Switch-Store-DRAFT.zip` | Initial dashboard draft with manifest at ZIP root, no development key, no native binary and no installer URL. Draft version 0.0.1 reserves 0.4.1 for the paired build. |
 | `Account-Switch-Store-Kit.zip` | Listing text, privacy policy, reviewer instructions, five screenshots, two promotional images and store icon. |
 | `Account-Switch-Source.zip` | Source and tests for rebuilding. Includes the MIT license and the Rust lockfile. |
 

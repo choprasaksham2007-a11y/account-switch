@@ -407,7 +407,7 @@ impl Window {
             CreateWindowExW(
                 ex,
                 cls.as_ptr(),
-                wide("Account Switch").as_ptr(),
+                wide("Codex and Antigravity Account Switcher").as_ptr(),
                 WS_POPUP,
                 0,
                 0,
@@ -543,7 +543,7 @@ impl Status {
         let state = store.state()?;
         if state["locked"] == true {
             self.clear(layer, widget);
-            tray.update(&state, "Account Switch");
+            tray.update(&state, "Account Switcher");
             return Ok(());
         }
         let settings = &state["settings"];
@@ -555,7 +555,7 @@ impl Status {
         });
         let Some(row) = active else {
             self.clear(layer, widget);
-            tray.update(&state, "Account Switch");
+            tray.update(&state, "Account Switcher");
             return Ok(());
         };
         let id = Uuid::parse_str(row["id"].as_str().context("Missing profile.")?)?;
@@ -586,7 +586,7 @@ impl Status {
             }
         }
         let detail = if info.is_empty() {
-            "Refresh usage in Account Switch".to_owned()
+            "Refresh usage in Account Switcher".to_owned()
         } else {
             info.join("    ·    ")
         };
@@ -599,7 +599,7 @@ impl Status {
             ui.accent = accent;
             changed
         });
-        tray.update(&state, &format!("Account Switch · {label} · {detail}"));
+        tray.update(&state, &format!("Account Switcher · {label} · {detail}"));
         self.widget = settings["widget"] == true;
         HAS_WIDGET.set(self.widget);
         if changed && self.widget {

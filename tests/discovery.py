@@ -25,8 +25,10 @@ DISCOVER = (
 
 def measure(argv):
     start = time.perf_counter_ns()
+    # Windows can still be registering the Store package just after a CI
+    # install. Keep slow samples in the timing set while bounding a hung tool.
     proc = subprocess.run(
-        argv, stdin=subprocess.DEVNULL, capture_output=True, timeout=15,
+        argv, stdin=subprocess.DEVNULL, capture_output=True, timeout=45,
         creationflags=subprocess.CREATE_NO_WINDOW, check=False,
     )
     elapsed_ms = (time.perf_counter_ns() - start) / 1e6

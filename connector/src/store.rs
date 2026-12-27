@@ -55,6 +55,8 @@ pub struct Settings {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     live_billing: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    keep_readers: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     hide_on_close: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     highlight_pointer: bool,
@@ -91,6 +93,7 @@ impl Default for Settings {
             widget: false,
             restore_project: false,
             live_billing: false,
+            keep_readers: false,
             hide_on_close: false,
             highlight_pointer: false,
             check_releases: false,
@@ -132,6 +135,9 @@ impl Settings {
 #[serde(tag = "op", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Request {
     Status {},
+    Waitrefresh {
+        seen: usize,
+    },
     Startrefresh {
         id: Option<Uuid>,
         #[serde(default)]
@@ -354,11 +360,12 @@ impl Index {
         let desktop = cfg!(feature = "desktop") && !locked;
         let mut options = serde_json::to_value(&settings).unwrap_or_default();
         options["liveBilling"] = settings.live_billing.into();
+        options["keepReaders"] = settings.keep_readers.into();
         options["checkReleases"] = settings.check_releases.into();
         options["hideOnClose"] = settings.hide_on_close.into();
         options["highlightPointer"] = settings.highlight_pointer.into();
         json!({"version":VERSION,"platform":std::env::consts::OS,"accounts":accounts,
-            "capabilities":{"fastRefresh":true,"macProtection":cfg!(target_os="macos"),"zeroOpacity":true,"billing":true,"nativeDesktop":desktop,"startup":desktop,"updates":desktop},
+            "capabilities":{"fastRefresh":true,"readerPool":true,"waitRefresh":true,"macProtection":cfg!(target_os="macos"),"zeroOpacity":true,"billing":true,"nativeDesktop":desktop,"startup":desktop,"updates":desktop},
             "startup":desktop && platform::startup_enabled(),
             "release":if desktop{self.release.as_ref()}else{None},
                "settings":options,"log":if locked {&[][..]} else {self.log.as_slice()}, "locked":locked,"security":self.security.view()})
@@ -374,7 +381,7 @@ impl Index {
         self.accounts
             .iter()
             .position(|a| a.id == id)
-            .context("Unknown account. Reopen Account Switch.")
+            .context("Unknown account. Reopen Account Switcher.")
     }
     fn select(&mut self, id: Uuid, provider: Provider) {
         for a in self.accounts.iter_mut().filter(|a| a.provider == provider) {
@@ -431,6 +438,9 @@ impl Store {
         self.root.join("profiles").join(id.to_string())
     }
     fn lock(&self) -> Result<File> {
+        self.lock_with_readers(None)
+    }
+    fn lock_with_readers(&self, readers: Option<&codex::Warm>) -> Result<File> {
         platform::private_dir(&self.root)?;
         let path = self.root.join("transaction.lock");
         platform::reject_links(&path)?;
@@ -441,8 +451,8 @@ impl Store {
             .truncate(false)
             .open(path)?;
         f.try_lock()
-            .map_err(|_| anyhow::anyhow!("Account Switch is busy. Try again shortly."))?;
-        self.cleanup_sessions()?;
+            .map_err(|_| anyhow::anyhow!("Account Switcher is busy. Try again shortly."))?;
+        self.cleanup_sessions(readers)?;
         Ok(f)
     }
     fn read(&self) -> Result<Index> {
@@ -453,10 +463,10 @@ impl Store {
         }
         ensure!(
             path.is_file() && path.metadata()?.len() < 2_000_000,
-            "Invalid Account Switch index."
+            "Invalid Account Switcher index."
         );
         let db: Index = serde_json::from_slice(&fs::read(path)?)
-            .context("Account Switch index is damaged. No changes made.")?;
+            .context("Account Switcher index is damaged. No changes made.")?;
         db.validate()?;
         Ok(db)
     }
@@ -465,7 +475,7 @@ impl Store {
         let encoded = serde_json::to_vec(db)?;
         ensure!(
             encoded.len() < 900_000,
-            "Account Switch data limit exceeded."
+            "Account Switcher data limit exceeded."
         );
         platform::atomic_write(&self.root.join("index.json"), &encoded)
     }
@@ -475,7 +485,7 @@ impl Store {
     pub fn enroll(&self, provider: Provider, register: bool, cancel: &AtomicBool) -> Result<Value> {
         let _guard = self.lock()?;
         let mut db = self.read()?;
-        ensure!(!db.security.locked(), "Unlock Account Switch first.");
+        ensure!(!db.security.locked(), "Unlock Account Switcher first.");
         db.security.touch();
         let id = Uuid::new_v4();
         let home = self.home(id);
@@ -666,7 +676,7 @@ impl Store {
         }
         if matches!(req, Request::Asset { .. } | Request::History {}) {
             let db = self.read()?;
-            ensure!(!db.security.locked(), "Unlock Account Switch first.");
+            ensure!(!db.security.locked(), "Unlock Account Switcher first.");
             return match req {
                 Request::Asset { id, kind } => self.asset(&db, id, &kind),
                 Request::History {} => self.history_view(&db),
@@ -687,7 +697,7 @@ impl Store {
             let db = self.read()?;
             ensure!(
                 action == "stop" || !db.security.locked(),
-                "Unlock Account Switch first."
+                "Unlock Account Switcher first."
             );
             crate::companion::request(self, action)?;
             return self.state();
@@ -705,7 +715,7 @@ impl Store {
         {
             return self.secure(&mut db, &action, pin, old_pin, enabled, minutes);
         }
-        ensure!(!db.security.locked(), "Unlock Account Switch first.");
+        ensure!(!db.security.locked(), "Unlock Account Switcher first.");
         if !matches!(
             req,
             Request::History {}

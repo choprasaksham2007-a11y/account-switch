@@ -42,7 +42,8 @@ const mock={
 };
 const installer="https://example.test/Account-Switch-Setup.exe";
 const file=readFileSync(path.join(__dirname,"../extension/background.js"),"utf8");
-const context=vm.createContext({chrome:mock,URL,setTimeout:(...args)=>setTimeout(...args).unref(),clearTimeout,installer,expectedConnector:"0.1.0"});
+const scheduledDelays=[];
+const context=vm.createContext({chrome:mock,URL,setTimeout:(...args)=>{scheduledDelays.push(args[1]);return setTimeout(...args).unref()},clearTimeout,installer,expectedConnector:"0.1.0"});
 const alg=readFileSync(path.join(__dirname,"../extension/insights.js"),"utf8").replaceAll("export function ","function ");
 vm.runInContext(alg+"\n"+file.replace(/^import .*;$/gm,""),context);
 const from={id:"abc",url:here};
@@ -55,6 +56,15 @@ const send=request=>new Promise(resolve=>assert.equal(events.onMessage.emit(requ
     assert.equal((await send({op:"shell"})).ok,false);
     assert.equal((await send({op:"status"})).ok,true);
     assert.equal(badge,""); assert.equal(scheduled,undefined);
+    assert.equal(scheduledDelays.at(-1),12000);
+    state.settings.keepReaders=true;
+    assert.equal((await send({op:'waitrefresh',seen:0})).ok,true);
+    assert.equal(scheduledDelays.at(-1),62000);
+    state.security={pin:true};
+    await send({op:'status'});
+    assert.equal(scheduledDelays.at(-1),12000);
+    delete state.security;
+    delete state.settings.keepReaders;
     state.accounts=[{id:"second",provider:"codex"},{id:"first",provider:"codex",active:true,usage:{weekly:0}}];
     await send({op:"refresh"});
     assert.equal(scheduled.periodInMinutes,5); assert.equal(badge,"0%"); assert.equal(notifications.length,0);

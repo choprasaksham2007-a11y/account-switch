@@ -64,6 +64,39 @@ impl Working {
     pub(super) fn path(&self) -> &Path {
         self.temp.as_ref().map_or(self.dir.as_path(), |t| t.path())
     }
+    /// After a successful read, the worker may keep its working directory
+    /// for a minute. Never leave a decrypted login in an idle directory.
+    pub(super) fn suspend(&mut self) -> Result<Option<(File, TempDir)>> {
+        let Some(tmp) = self.temp.as_ref() else {
+            return Ok(None);
+        };
+        ensure!(
+            self.provider == Provider::Codex,
+            "Only Codex readers may be reused."
+        );
+        let guard_path = tmp.path().join(codex::LEASE);
+        platform::reject_links(&guard_path)?;
+        let guard = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&guard_path)?;
+        guard
+            .try_lock()
+            .map_err(|_| anyhow::anyhow!("Reader is busy."))?;
+        let auth = tmp.path().join("auth.json");
+        let data = read_bytes(&auth, 2 * 1024 * 1024)?;
+        ensure!(
+            self.original
+                .as_ref()
+                .is_some_and(|o| o.as_slice() == data.as_slice()),
+            "A renewed login needs a new reader."
+        );
+        fs::remove_file(&auth)?;
+        ensure!(!auth.try_exists()?, "Cannot retire the temporary login.");
+        Ok(self.temp.take().map(|directory| (guard, directory)))
+    }
     pub(super) fn sync(&self) -> Result<()> {
         if let Some(original) = &self.original {
             let data = read_bytes(&self.path().join(slot(self.provider)), 2 * 1024 * 1024)?;
@@ -80,6 +113,14 @@ impl Working {
 }
 impl Store {
     pub(super) fn working(&self, row: &Account, protected: bool) -> Result<Working> {
+        self.working_for_read(row, protected, None)
+    }
+    pub(super) fn working_for_read(
+        &self,
+        row: &Account,
+        protected: bool,
+        reader: Option<&mut codex::Reader>,
+    ) -> Result<Working> {
         let dir = self.home(row.id);
         platform::reject_links(&dir)?;
         let mut result = Working {
@@ -93,9 +134,19 @@ impl Store {
         platform::reject_links(&path)?;
         if protected || path.try_exists()? && !result.dir.join(slot(row.provider)).try_exists()? {
             let bytes = platform::unprotect(&read_bytes(&path, 4 * 1024 * 1024)?)?;
-            let tmp = tempfile::Builder::new()
-                .prefix(".session-")
-                .tempdir_in(&self.root)?;
+            let staged = reader.and_then(|r| r.scratch(&self.root, &bytes));
+            let tmp = if let Some(dir) = staged {
+                ensure!(
+                    dir.path().parent() == Some(self.root.as_path())
+                        && !dir.path().join(slot(row.provider)).try_exists()?,
+                    "Unexpected file in temporary profile."
+                );
+                dir
+            } else {
+                tempfile::Builder::new()
+                    .prefix(".session-")
+                    .tempdir_in(&self.root)?
+            };
             platform::private_dir(tmp.path())?;
             platform::atomic_write(&tmp.path().join(slot(row.provider)), &bytes)?;
             ensure!(
@@ -146,7 +197,7 @@ impl Store {
         }
         Ok(())
     }
-    pub(super) fn cleanup_sessions(&self) -> Result<()> {
+    pub(super) fn cleanup_sessions(&self, readers: Option<&codex::Warm>) -> Result<()> {
         // A forced host shutdown may leave a private CLI scratch directory.
         // A transaction lock is required before cleanup to avoid racing a login.
         for (parent, prefixes) in [
@@ -167,11 +218,37 @@ impl Store {
                     && entry.file_type()?.is_dir()
                 {
                     let scratch = entry.path();
+                    // A live worker in this process already holds an exclusive
+                    // lease. Other managers must still check it on disk.
+                    if readers.is_some_and(|r| r.owns(&scratch)) {
+                        continue;
+                    }
                     platform::reject_links(&scratch)?;
                     ensure!(
                         scratch.parent() == Some(&parent) && !self.active.starts_with(&scratch),
                         "Check the temporary login path."
                     );
+                    if name.starts_with(".session-") {
+                        let marker = scratch.join(codex::LEASE);
+                        platform::reject_links(&marker)?;
+                        if marker.try_exists()? {
+                            let lease = fs::OpenOptions::new()
+                                .read(true)
+                                .write(true)
+                                .open(&marker)?;
+                            match lease.try_lock() {
+                                Ok(()) => {}
+                                Err(fs::TryLockError::WouldBlock) => {
+                                    ensure!(
+                                        !scratch.join("auth.json").try_exists()?,
+                                        "An idle reader has an unexpected credential. Close the other manager."
+                                    );
+                                    continue;
+                                }
+                                Err(fs::TryLockError::Error(e)) => return Err(e.into()),
+                            }
+                        }
+                    }
                     fs::remove_dir_all(&scratch)?;
                 }
             }

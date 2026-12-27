@@ -1,4 +1,4 @@
-"""Release UI checks for Account Switch 0.2.1.
+"""Release UI checks for Codex and Antigravity Account Switcher.
 
 Local fixture only. No browser profile, native messaging host or provider is used.
 Usage: python tests/ui_next_qa.py [--screenshots PATH] [--demo FILE]

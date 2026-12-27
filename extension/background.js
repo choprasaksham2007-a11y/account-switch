@@ -6,19 +6,26 @@ const HOST='com.accountswitch.connector';
 const alarm='account-switch-poll', lockAlarm='account-switch-lock';
 let port=null, idleTimer, lastLow='', chain=Promise.resolve(), watchingLogin=false;
 let pollRunning=false, generation=0;
-const ops=new Set(['status','switch','refresh','startrefresh','subscription','register','login','cancel','remove','pin','note','settings','move','style','asset','history','diagnostics','project','launch','security','wipe','backup','repair']);
+const ops=new Set(['status','switch','refresh','startrefresh','waitrefresh','subscription','register','login','cancel','remove','pin','note','settings','move','style','asset','history','diagnostics','project','launch','security','wipe','backup','repair']);
 function failure(error,disconnected=false){return {ok:false,error,disconnected};}
 function serialize(fn){
     const next=chain.then(fn,fn);
     chain=next.catch(()=>{});
     return next;
 }
-function closeIdle(){
+let idleDelay=12000;
+function closeIdle(state){
     clearTimeout(idleTimer);
+    // A short-lived history or photo response has no settings. Keep the
+    // last known policy until the next full state arrives.
+    if(state?.settings || state?.locked){
+        idleDelay=state?.settings?.keepReaders && !state.locked && !state.security?.pin &&
+            !state.settings.liveBilling && !state.settings.autoReset?62000:12000;
+    }
     idleTimer=setTimeout(()=>{
         if(port){const done=port;port=null;done.disconnect();}
         watchingLogin=false;
-    },watchingLogin?660000:12000);
+    },watchingLogin?660000:idleDelay);
 }
 function native(request){
     clearTimeout(idleTimer);
@@ -30,7 +37,7 @@ function native(request){
                 client.onMessage.removeListener(finish);
                 clearTimeout(timer);
                 watchingLogin=message?.state?.busy==='login'||!!message?.state?.refreshing||(watchingLogin&&!message?.state);
-                closeIdle();
+                closeIdle(message?.state);
                 resolve(message);
             };
             const disconnect=()=>{
@@ -50,7 +57,7 @@ function native(request){
             client.postMessage(request);
         }catch{
             port=null;
-            resolve(failure('Unable to reach Account Switch. Reopen the extension.',true));
+            resolve(failure('Unable to reach Account Switcher. Reopen the extension.',true));
         }
     });
 }
@@ -64,12 +71,12 @@ async function download(){
     if(platform.os==='mac'){
         // Never offer a Windows executable on macOS. The Mac setup is in the Mac Chrome archive.
         if(installer!=='https://github.com/choprasaksham2007-a11y/codex-and-antigravity-account-switcher/releases/download/v'+expectedConnector+'/Account-Switch-Setup.exe'){
-            return failure('Open Account Switch Setup.app in the Mac package, then check the connection.',true);
+            return failure('Open Codex and Antigravity Account Switcher Setup.app in the Mac package, then check the connection.',true);
         }
-        const url=installer.replace(/Account-Switch-Setup\.exe$/,'Account-Switch-Chrome-macOS-universal.zip');
+        const url=installer.replace(/Account-Switch-Setup\.exe$/,'Codex-and-Antigravity-Account-Switcher-Chrome-macOS-universal.zip');
         try{
             await chrome.tabs.create({url,active:false});
-            return {ok:true,downloaded:true,message:'Open Account Switch Setup.app in the downloaded Mac package.'};
+            return {ok:true,downloaded:true,message:'Open Codex and Antigravity Account Switcher Setup.app in the downloaded Mac package.'};
         }catch{return failure('Could not open the Mac package.',true);}
     }
     if(platform.os!=='win'||platform.arch!=='x86-64'){
@@ -126,7 +133,7 @@ async function present(state,notify){
         const id='as-low-'+a.id;
         const existing=await chrome.notifications.getAll();
         if(!existing[id])await chrome.notifications.create(id,{type:'basic',iconUrl:'icons/128.png',
-            title:'Account Switch',message:'Your active '+(a.provider==='codex'?'Codex':'Antigravity')+' profile has '+n+'% remaining.'});
+            title:'Codex and Antigravity Account Switcher',message:'Your active '+(a.provider==='codex'?'Codex':'Antigravity')+' profile has '+n+'% remaining.'});
         lastLow=a.id;
     }
 }
@@ -181,13 +188,13 @@ chrome.runtime.onMessage.addListener((m,sender,respond)=>{
     if(m?.op==='openside'){
         // Keep this call in the gesture handler before any asynchronous work.
         const target=sender.tab?.windowId??chrome.windows?.WINDOW_ID_CURRENT??-2;
-        try{chrome.sidePanel.open({windowId:target}).then(()=>respond({ok:true}),()=>respond(failure('Open Account Switch from Chrome’s side panel menu.')));}
+        try{chrome.sidePanel.open({windowId:target}).then(()=>respond({ok:true}),()=>respond(failure('Open Account Switcher from Chrome’s side panel menu.')));}
         catch{respond(failure('Side panel is unavailable.'));}
         return true;
     }
     if(m?.op==='dashboard'){dashboard(undefined,m.page,m.id).then(()=>respond({ok:true}),()=>respond(failure('Could not open the dashboard.')));return true;}
     if(m?.automatic){respond(failure('Invalid automatic request.'));return true;}
-    if(!['status','asset','history','diagnostics'].includes(m?.op))generation++;
+    if(!['status','waitrefresh','asset','history','diagnostics'].includes(m?.op))generation++;
     serialize(()=>handle(m)).then(respond,()=>respond(failure('Could not complete the request. Recheck the active account.')));
     return true;
 });
@@ -297,7 +304,7 @@ function startCompanion(){
 }
 async function tell(id,message){
     if(await chrome.permissions.contains({permissions:['notifications']}))
-        await chrome.notifications.create(id,{type:'basic',iconUrl:'icons/128.png',title:'Account Switch',message});
+        await chrome.notifications.create(id,{type:'basic',iconUrl:'icons/128.png',title:'Codex and Antigravity Account Switcher',message});
 }
 async function switchOnExhaustion(state){
     if(!state.settings.autoSwitch||!state.settings.monitor||state.busy||state.locked||Date.now()-lastAutomatic<900000)return;
@@ -308,7 +315,7 @@ async function switchOnExhaustion(state){
     lastAutomatic=Date.now();
     const result=await handle({op:'switch',id:target.id,force:false,verify:true,confirmed:true,automatic:true});
     await tell('as-auto',result?.ok?'Switched after the current allowance reached zero. Review the Activity log.':
-        'Automatic switching stopped. Check the current profile in Account Switch.');
+        'Automatic switching stopped. Check the current profile in Account Switcher.');
 }
 chrome.commands?.onCommand.addListener(command=>{
     const slot=command.match(/^switch-(smart|[123])$/)?.[1];if(!slot)return;

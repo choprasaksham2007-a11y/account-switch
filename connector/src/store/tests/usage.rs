@@ -162,6 +162,128 @@ fn five_profile_refresh() -> Result<()> {
     fs::write(&active_path, &original)?;
     host.warm.clear();
     assert!(!host.warm.running());
+    // Keep the active-only behavior by default. The opt-in should reuse
+    // five independent app-servers while still issuing five fresh reads.
+    let mut config = store.read()?;
+    assert!(!config.settings.keep_readers);
+    config.settings.keep_readers = true;
+    store.save(&config)?;
+    let batch = |host: &mut crate::Host, automatic: bool| -> Result<()> {
+        let r = host.request(Request::Startrefresh {
+            id: None,
+            automatic,
+        })?;
+        assert_eq!(r["refreshing"]["total"], 5);
+        let begin = Instant::now();
+        let mut seen = 0;
+        let snapshot = loop {
+            ensure!(
+                begin.elapsed() < Duration::from_secs(12),
+                "Refresh did not complete."
+            );
+            let view = host.request(Request::Waitrefresh { seen })?;
+            if view["refreshing"].is_null() {
+                break view;
+            }
+            let new = view["refreshing"]["done"].as_u64().unwrap() as usize;
+            assert!((seen..=5).contains(&new));
+            seen = new;
+        };
+        assert_eq!(snapshot["refreshStats"]["finished"], 5);
+        assert!(
+            snapshot["accounts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|row| row["error"].is_null())
+        );
+        Ok(())
+    };
+    batch(&mut host, false)?;
+    assert_eq!(host.warm.count(), 5);
+    let count = |prefix: &str| {
+        (1..=5)
+            .map(|n| tally(&format!("{prefix}-{n}")))
+            .collect::<Vec<_>>()
+    };
+    let launched = count("started");
+    let requests = count("read");
+    let inspect = || -> Result<usize> {
+        let mut total = 0;
+        for entry in fs::read_dir(&store.root)? {
+            let path = entry?.path();
+            if path
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with(".session-")
+            {
+                total += 1;
+                assert!(path.join(codex::LEASE).is_file());
+                assert!(!path.join("auth.json").exists());
+            }
+        }
+        Ok(total)
+    };
+    assert_eq!(inspect()?, if cfg!(windows) { 4 } else { 0 });
+    // A second holder of the writer lock must preserve protected homes
+    // while their CLI owns the on-disk reader lease.
+    drop(store.lock()?);
+    assert_eq!(inspect()?, if cfg!(windows) { 4 } else { 0 });
+    let warm_start = Instant::now();
+    batch(&mut host, false)?;
+    println!("reused_five_ms={}", warm_start.elapsed().as_millis());
+    assert_eq!(launched, count("started"));
+    assert_eq!(
+        requests.iter().map(|v| v + 1).collect::<Vec<_>>(),
+        count("read")
+    );
+    assert_eq!(inspect()?, if cfg!(windows) { 4 } else { 0 });
+    // Replacing an inactive credential retires just that CLI. The manager
+    // reads the latest protected copy on every batch, even for a warm worker.
+    {
+        let a = &config.accounts[0];
+        let work = store.working(a, config.security.encrypted)?;
+        let path = work.path().join("auth.json");
+        let mut payload = fs::read(&path)?;
+        payload.push(b' ');
+        fs::write(&path, payload)?;
+        work.sync()?;
+    }
+    batch(&mut host, false)?;
+    let mut expected = launched.clone();
+    expected[0] += 1;
+    assert_eq!(expected, count("started"));
+    let mut config = store.read()?;
+    config.settings.monitor = true;
+    store.save(&config)?;
+    batch(&mut host, true)?;
+    assert!(!host.warm.running());
+    assert_eq!(inspect()?, 0);
+    assert_eq!(original, fs::read(&active_path)?);
+    // Readers never outlive a settings change. A disabled preference
+    // restored through the normal request must retire an entire warm pool.
+    batch(&mut host, false)?;
+    assert_eq!(host.warm.count(), 5);
+    host.warm.shorten_for_test(Duration::from_millis(40));
+    let since = Instant::now();
+    while host.warm.running() {
+        ensure!(
+            since.elapsed() < Duration::from_secs(5),
+            "Idle workers did not expire."
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(inspect()?, 0);
+    assert_eq!(original, fs::read(&active_path)?);
+    batch(&mut host, false)?;
+    assert_eq!(host.warm.count(), 5);
+    config.settings.keep_readers = false;
+    host.request(Request::Settings {
+        settings: config.settings,
+    })?;
+    assert_eq!(host.warm.count(), 0);
+    assert_eq!(inspect()?, 0);
     fs::write(root.join("offline"), b"offline")?;
     let updated = store.run(Request::Refresh {
         id: None,

@@ -2,7 +2,7 @@ name: Mac tests
 
 on:
   push:
-    branches: [main, 'release/0.4.0']
+    branches: [main, 'release/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -59,13 +59,13 @@ jobs:
         working-directory: build/macos
         run: |
           shasum -a 256 -c SHA256SUMS-macOS.txt
-          ditto -xk Account-Switch-Desktop-macOS-universal.zip check-app
-          ditto -xk Account-Switch-Chrome-macOS-universal.zip check-chrome
-          codesign --verify --deep --strict "check-app/Account Switch.app"
-          codesign --verify --deep --strict "check-chrome/Account Switch Setup.app"
-          "check-app/Account Switch.app/Contents/MacOS/Account Switch" --check-ui
-          "check-app/Account Switch.app/Contents/MacOS/Account Switch" --check-demo
-          "check-chrome/Account Switch Setup.app/Contents/MacOS/account-switch" --check
+          ditto -xk Codex-and-Antigravity-Account-Switcher-Desktop-macOS-universal.zip check-app
+          ditto -xk Codex-and-Antigravity-Account-Switcher-Chrome-macOS-universal.zip check-chrome
+          codesign --verify --deep --strict "check-app/Codex and Antigravity Account Switcher.app"
+          codesign --verify --deep --strict "check-chrome/Codex and Antigravity Account Switcher Setup.app"
+          "check-app/Codex and Antigravity Account Switcher.app/Contents/MacOS/Codex and Antigravity Account Switcher" --check-ui
+          "check-app/Codex and Antigravity Account Switcher.app/Contents/MacOS/Codex and Antigravity Account Switcher" --check-demo
+          "check-chrome/Codex and Antigravity Account Switcher Setup.app/Contents/MacOS/account-switch" --check
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: matrix.host == 'macos-15' && github.event_name != 'pull_request'
         with:
@@ -73,5 +73,5 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           path: |
-            build/macos/Account-Switch-*-macOS-universal.zip
+            build/macos/Codex-and-Antigravity-Account-Switcher-*-macOS-universal.zip
             build/macos/SHA256SUMS-macOS.txt

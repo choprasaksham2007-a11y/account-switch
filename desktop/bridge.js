@@ -54,7 +54,7 @@ wire.addEventListener('message', ({data}) => {
     if (!resolve) return;
     pending.delete(data.seq);
     if (data.result?.ok) observe(data.result.state);
-    resolve(data.result ?? {ok:false,error:'No response from Account Switch.'});
+    resolve(data.result ?? {ok:false,error:'No response from Account Switcher.'});
 });
 function call(request) {
     if (isolated || pending.size >= 96) return Promise.resolve({ok:false,error:'Request unavailable.'});
@@ -66,7 +66,7 @@ function call(request) {
     });
 }
 function sendMessage(request) {
-    if (!['status','asset','history','diagnostics'].includes(request.op)) generation++;
+    if (!['status','waitrefresh','asset','history','diagnostics'].includes(request.op)) generation++;
     return call(request);
 }
 Object.defineProperty(globalThis, 'accountSwitchDesktop', {value:Object.freeze({

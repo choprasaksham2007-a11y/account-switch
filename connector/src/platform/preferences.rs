@@ -75,7 +75,7 @@ pub(crate) fn set_startup(enabled: bool) -> Result<()> {
 pub(crate) fn open_release() -> Result<()> {
     ensure!(
         cfg!(feature = "desktop"),
-        "Open releases in Account Switch Desktop."
+        "Open releases in Account Switcher Desktop."
     );
     let url = crate::online::RELEASES;
     #[cfg(windows)]
@@ -95,7 +95,7 @@ pub(crate) fn open_release() -> Result<()> {
         };
         ensure!(
             result as isize > 32,
-            "Open the Account Switch releases page in your browser."
+            "Open the Account Switcher releases page in your browser."
         );
     }
     #[cfg(target_os = "macos")]
@@ -105,7 +105,7 @@ pub(crate) fn open_release() -> Result<()> {
                 .arg(url)
                 .status()?
                 .success(),
-            "Open the Account Switch releases page in your browser."
+            "Open the Account Switcher releases page in your browser."
         );
     }
     #[cfg(not(any(windows, target_os = "macos")))]

@@ -167,9 +167,9 @@ fn window(demo: bool, isolated: bool) -> Result<Window> {
         let width = (1160 * scale / 96).min((usable.right - usable.left - 32).max(398));
         let height = (820 * scale / 96).min((usable.bottom - usable.top - 24).max(470));
         let title = if demo {
-            w!("Account Switch Desktop · Demo")
+            w!("Codex and Antigravity Account Switcher · Demo")
         } else {
-            w!("Account Switch Desktop")
+            w!("Codex and Antigravity Account Switcher")
         };
         let hwnd = CreateWindowExW(
             0,
@@ -417,7 +417,7 @@ fn ui(args: &[String]) -> Result<()> {
                 }
                 std::thread::sleep(std::time::Duration::from_millis(40));
             }
-            anyhow::bail!("Account Switch is already starting. Check the system tray.");
+            anyhow::bail!("Account Switcher is already starting. Check the system tray.");
         }
         Some(handle)
     } else {

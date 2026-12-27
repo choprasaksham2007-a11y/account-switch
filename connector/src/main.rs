@@ -37,7 +37,7 @@ fn public_error(error: &anyhow::Error) -> String {
         || first.chars().any(char::is_control)
         || first.len() > 240
     {
-        return "Account Switch could not complete that operation. Check your local installation."
+        return "Account Switcher could not complete that operation. Check your local installation."
             .into();
     }
     first
@@ -80,6 +80,14 @@ struct Host {
 }
 impl Host {
     fn request(&mut self, req: Request) -> Result<Value> {
+        let req = if let Request::Waitrefresh { seen } = req {
+            if let Some(task) = self.refresh.as_ref() {
+                task.wait_for_change(seen)?;
+            }
+            Request::Status {}
+        } else {
+            req
+        };
         if let Some(task) = self.refresh.take() {
             if task.finished() {
                 let stats = task.finish(false)?;
@@ -167,7 +175,7 @@ impl Host {
             let result = serde_json::from_slice::<Request>(&bytes)
                 .map_err(|_| {
                     anyhow::anyhow!(
-                        "Invalid request. Update Account Switch and the connector together."
+                        "Invalid request. Update Account Switcher and the connector together."
                     )
                 })
                 .and_then(|r| self.request(r));
@@ -241,13 +249,13 @@ fn execute(args: &[String]) -> Result<()> {
         }
         Some("--uninstall") if args.len() == 1 => {
             if platform::confirm(
-                "Remove Account Switch connector?",
+                "Remove Account Switcher connector?",
                 "Remove the Chrome connection. Saved profiles and Codex itself will be kept.",
             ) {
                 platform::uninstall()?;
                 platform::show_message(
-                    "Account Switch",
-                    "Connector unregistered. Saved profiles are still in the Account Switch data folder.",
+                    "Codex and Antigravity Account Switcher",
+                    "Connector unregistered. Saved profiles are still in the same local data folder.",
                 );
             }
         }
@@ -257,14 +265,14 @@ fn execute(args: &[String]) -> Result<()> {
                 "Invalid browser configuration."
             );
             if platform::confirm(
-                "Connect Account Switch?",
+                "Connect Account Switcher?",
                 &format!(
-                    "Install the local connector for this user? Only the Account Switch extension ({EXTENSION}) will be allowed to connect.\n\nThis lets you register local profiles and restart Codex when you confirm a switch. Installing does not read your logins or change your active account."
+                    "Install the local connector for this user? Only the Codex and Antigravity Account Switcher extension ({EXTENSION}) will be allowed to connect.\n\nThis lets you register local profiles and restart Codex when you confirm a switch. Installing does not read your logins or change your active account."
                 ),
             ) {
                 platform::install(EXTENSION)?;
                 platform::show_message(
-                    "Account Switch",
+                    "Codex and Antigravity Account Switcher",
                     "Connector installed. Open the extension in Chrome to register your current account.",
                 );
             }
@@ -283,9 +291,9 @@ fn main() {
         {
             platform::show_message(
                 if cfg!(feature = "desktop") {
-                    "Account Switch Desktop"
+                    "Account Switcher Desktop"
                 } else {
-                    "Account Switch setup"
+                    "Account Switcher setup"
                 },
                 &public_error(&e),
             );

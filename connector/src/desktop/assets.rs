@@ -12,7 +12,7 @@ pub(super) fn page(check: bool) -> String {
     } else {
         ""
     };
-    html.replace("<title>Account Switch</title>", &format!(r#"<title>Account Switch Desktop</title><meta name="app-version" content="{}"><script type="module" src="bridge.js"></script>"#,crate::store::VERSION))
+    html.replace("<title>Codex and Antigravity Account Switcher</title>", &format!(r#"<title>Codex and Antigravity Account Switcher</title><meta name="app-version" content="{}"><script type="module" src="bridge.js"></script>"#,crate::store::VERSION))
         .replace("</head>", &format!("{check}</head>"))
 }
 fn file<'a>(uri: &str, home: &str, html: &'a str, check: bool) -> Option<(&'static str, &'a [u8])> {

@@ -1,14 +1,14 @@
-# Verification for Account Switch 0.4.0
+# Verification for Account Switcher 0.4.1
 
 The local Windows checks used the current Rust connector, WebView2 dashboard and unpacked extension. All real-account observations were made locally. Automated suites use empty or fictional profiles.
 
 ## Current coverage
 
-- **Windows** passed 83 Desktop and 82 connector Rust tests locally. The suites overlap. Each leaves five machine-dependent checks out of the default run. Formatting and Clippy with warnings denied passed. Read-only checks recognized the running Codex window and its process tree. After tightening Windows process checks, 100 repeated read-only scans succeeded.
+- **Windows** passed 85 Desktop and 84 connector Rust tests locally. The suites overlap. Each leaves five machine-dependent checks out of the default run. Formatting and Clippy with warnings denied passed. New tests verify temporary file contention, rejection of redirected account folders, idle expiry, per-profile reader invalidation and removal of temporary protected logins. The 0.4.0 process checks passed 100 repeated read-only scans.
 - **Chrome and Desktop** passed simulated switching and return, encrypted-profile storage, isolated demo, red force confirmation, independent opacity including 0%, offscreen layer placement, rollback checks and staged profile cleanup. The dashboard test covers partial results, duplicate refresh clicks, opt-in billing, profile errors and five locales.
-- **Live refresh** completed for five authorized Codex profiles in the packaged Windows desktop app. All five received a current reading with no reported errors. No account was switched. Monitoring, automatic switching, automatic reset use and live billing were off. [Timing and limitations](BENCHMARKS.md)
+- **Live refresh in 0.4.0** completed for five authorized Codex profiles in the packaged Windows desktop app. All five received a current reading with no reported errors. No account was switched. Monitoring, automatic switching, automatic reset use and live billing were off. [Timing and limitations](BENCHMARKS.md)
 - **Mac** has separate native jobs on Apple silicon and Intel. They compile the Swift shell, run the Rust tests, build universal binaries, verify the extracted bundles and exercise the actual dashboard with an empty account store and the fictional demo. The tests do not sign in or exercise the user’s login Keychain.
-- **Limits** include no live 0.4.0 switch or production billing check, no verified Chrome Web Store listing, no notarized Mac distribution and no independent security audit.
+- **Limits** include no real 0.4.1 account refresh, switch or production billing check, no verified Chrome Web Store listing, no notarized Mac distribution and no independent security audit.
 
 ```powershell
 python -B tests/dashboard_parity_qa.py
@@ -62,7 +62,7 @@ cargo test --manifest-path connector/Cargo.toml --locked
 cargo test --manifest-path connector/Cargo.toml --locked --features desktop
 python -B tests/desktop_ui_qa.py
 python -B tests/desktop_flow_qa.py
-python -B tests/flow_qa.py dist/github/Account-Switch-Chrome-Windows-x64.zip
+python -B tests/flow_qa.py dist/github/Codex-and-Antigravity-Account-Switcher-Chrome-Windows-x64.zip
 python -B tests/design_qa.py
 python -B tests/toolbar_qa.py
 python -B tests/popup_qa.py

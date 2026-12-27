@@ -30,7 +30,7 @@ def temporary_host(root, name):
     import winreg
     manifest=root/"probe.json"
     manifest.write_text(json.dumps({
-        "name":name, "description":"Account Switch private isolated smoke check",
+        "name":name, "description":"Codex and Antigravity Account Switcher private isolated smoke check",
         "path":str(root/SETUP),"type":"stdio","allowed_origins":[ORIGIN]
     }),encoding="utf-8")
     owned=[]

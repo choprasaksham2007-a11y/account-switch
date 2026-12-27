@@ -1,4 +1,4 @@
-/* Account Switch · toolbar, side panel and dashboard */
+/* Codex and Antigravity Account Switcher · toolbar, side panel and dashboard */
 @font-face {
   font-family:"DM Sans";
   src:url("fonts/dm-sans.woff2") format("woff2");
@@ -685,9 +685,23 @@ body:has(main>footer) #message{bottom:68px}
 .welcome .primary{margin-top:3px}
 
 /* The Windows app uses the full dashboard, with its own local first run. */
-.edition{
-  display:block;font-size:11.5px;line-height:1.25;font-weight:585;
-  color:var(--sub);letter-spacing:.015em;margin-top:1px
+.product-title{
+  display:flex;flex-direction:column;align-items:flex-start;min-width:0;
+  white-space:nowrap;line-height:1.1;letter-spacing:-.035em
+}
+.product-scope{font-size:11px;letter-spacing:-.01em;font-weight:575;color:var(--sub)}
+.product-name{font-size:16px;font-weight:740;margin-top:1px}
+.start-brand .product-scope{font-size:14px;color:#def6e9;letter-spacing:0}
+.start-brand .product-name{font-size:23px}
+@media(max-width:370px){
+  .product-scope{font-size:10px}
+  .product-name{font-size:14px}
+}
+@media(max-width:335px){
+  .brand:has(.product-title) .demo-badge .i{display:none}
+  .brand:has(.product-title) .demo-badge{gap:0;font-size:10px}
+  .brand:has(.product-title) .product-scope{font-size:9.5px}
+  .brand:has(.product-title) .product-name{font-size:13.5px}
 }
 .check-results{
   display:block;width:100%;resize:vertical;min-height:190px;padding:12px;margin-bottom:16px;
@@ -711,7 +725,7 @@ body:has(main>footer) #message{bottom:68px}
   display:flex;align-items:center;gap:12px;margin:32px;color:#fff
 }
 .start-brand img{border:1px solid #d7f5dd6e;border-radius:14px}
-.start-brand .edition{color:#d5eee2;font-size:13px}
+
 .start-body{align-self:center;min-width:0;padding:clamp(28px,4.3vw,52px)}
 .start-body h1{font-size:clamp(33px,4vw,41px);line-height:1.07;letter-spacing:-.05em;overflow-wrap:anywhere}
 .start-body .intro{font-size:15px;margin:18px 0 28px;line-height:1.56}

@@ -30,7 +30,7 @@ fn key(create: bool) -> Result<Zeroizing<Vec<u8>>> {
         }
         _ => bail!(ERROR),
     };
-    ensure!(key.len() == 32, "Invalid Account Switch Keychain entry.");
+    ensure!(key.len() == 32, "Invalid Account Switcher Keychain entry.");
     Ok(key)
 }
 

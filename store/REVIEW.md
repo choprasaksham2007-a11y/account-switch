@@ -1,10 +1,10 @@
-# Account Switch reviewer instructions
+# Codex and Antigravity Account Switcher reviewer instructions
 
 ## Inspect the interface with fictional accounts
 
 This route requires no provider login, connector installation or account credentials.
 
-1. Open Account Switch from the Chrome toolbar in a fresh environment. Choose **Try the demo**. If the connector is already installed, open `chrome-extension://EXTENSION_ID/popup.html?demo=1` using the actual extension ID in place of `EXTENSION_ID`.
+1. Open Account Switcher from the Chrome toolbar in a fresh environment. Choose **Try the demo**. If the connector is already installed, open `chrome-extension://EXTENSION_ID/popup.html?demo=1` using the actual extension ID in place of `EXTENSION_ID`.
 2. Confirm the **Demo** label is visible. Look for **Design studio** as the active Codex account, plus **Personal**, **Research** and an Antigravity CLI profile. Read the five-hour reset time and countdown on each row, check the weekly date, then open **Design studio** to see credit and reset details.
 3. Go back, choose the arrow next to **Personal**, check that the only checkbox is the red forced-exit option and cancel. Confirm the next attempt starts unchecked. The active profile stays the same. Repeat and confirm the simulated switch. Use **Switch back** to return to the previous profile.
 4. Choose **Manage**. Pin a profile, reorder it within the same service and edit its account note. Return to the dashboard and search for the new note.
@@ -17,13 +17,17 @@ Demo actions affect memory only. The demo does not run sign-in, switch a real pr
 
 Use the matched release build in an isolated Windows x64 test account with Chrome 120 or newer. Use only provider accounts authorized for testing. Keep other account managers closed.
 
-1. Open Account Switch and choose **Connect Codex**. Chrome should start a Windows setup download. Opening the file and accepting the per-user setup are separate user decisions. Verify that the extension ID shown by setup matches the installed extension. Cancel once to test that choice.
+1. Open Account Switcher and choose **Connect Codex**. Chrome should start a Windows setup download. Opening the file and accepting the per-user setup are separate user decisions. Verify that the extension ID shown by setup matches the installed extension. Cancel once to test that choice.
 2. Run the verified setup again and approve it. Reopen the popup. If necessary select **Check connection**. A clean installation shows **Add your first account**.
 3. Use installed Codex with a single file-backed ChatGPT sign-in. Choose **Add account → Codex → Save current login**, read the disclosure and confirm. Add a second authorized profile with **Sign in with browser**. Complete the provider's sign-in and return to the popup. The original profile should still be active.
 4. Choose **Refresh usage**. Inspect the results or any provider errors. Check the toolbar percentage and individual profile details. In **Settings**, choose a low quota reminder to exercise the optional permission prompt. Turn background refresh off to end scheduled checks. Keep **Use expiring resets** off to avoid spending banked credits.
 5. Finish all Codex work and save files. Choose another profile and cancel the confirmation once. To perform the switch, confirm with forced exit unchecked. A running Codex Desktop may need to close and reopen. Verify the selected account in Codex and in a new CLI session. If the app cannot close normally, stop and inspect the warning.
 6. For Antigravity, use an installed compatible CLI and independently authorized test accounts. Save the current Antigravity login before adding another via the browser. Confirm the new identity in a fresh CLI session. Codex Desktop should stay open.
 7. Remove an inactive profile in **Account details**. Reopen the extension and verify that the local copy is gone. For full cleanup see [retention and deletion](PRIVACY.md#retention-and-deletion).
+
+## Check faster repeat refreshes
+
+On a fresh test account, open Settings and check that **Faster repeat refreshes** starts off. Cancel the confirmation and verify that the switch stays off. Turn it on and refresh twice within a minute. Each refresh requests current readings. Turn it off to close the additional readers. The feature pauses when a PIN, live subscription checks or automatic reset use is enabled.
 
 ## Check usage and billing
 
