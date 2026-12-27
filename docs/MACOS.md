@@ -1,32 +1,45 @@
-# macOS source preview
+# Account Switch for macOS
 
-The distributed setup and the **Connect Codex** download support Windows x64. The macOS connector is an experimental source build. The popup still describes the Windows installer. On a Mac, build and run the local setup separately, then choose **Check connection**.
+Version 0.4.0 includes a Mac desktop preview and a separate Chrome preview. Both require macOS 14 or later. The universal archives contain native Apple silicon and Intel code. The desktop app uses AppKit, WebKit and a Rust worker connected through private pipes.
 
-## Build on a Mac
+**The preview is ad hoc signed.** It has no Developer ID signature or Apple notarization. A successful integrity check establishes that a bundle matches its signature. It does not establish the publisher’s identity. If macOS blocks a downloaded preview, keep Gatekeeper enabled and build from reviewed source or wait for a notarized release.
 
-Use a Mac with the Xcode command-line tools, a current stable Rust toolchain managed by rustup, Python 3.11 or later and Google Chrome. Run these commands from the source directory.
+## Choose one edition
+
+- **Desktop** — Verify `SHA256SUMS-macOS.txt`, extract `Account-Switch-Desktop-macOS-universal.zip` and move **Account Switch.app** to Applications. Open it and use the demo with fictional profiles before adding your own. Use the menu bar to reopen the window, refresh usage or quit. When enabled, launch at login is managed by macOS Login Items.
+- **Chrome** — Verify and extract `Account-Switch-Chrome-macOS-universal.zip`. Keep the extracted directory in place. In `chrome://extensions` enable Developer mode, choose **Load unpacked** and select the **extension** directory. The expected extension ID is `jkdfnpbkfdcmohlndmmjalfaoablnfbn`. Open **Account Switch Setup.app** once to register the per-user Chrome connector. Choose **Check connection** in the extension.
+
+The two editions share `~/Library/Application Support/Account Switch/data`. Quit other managers before switching accounts. Use independent provider sign-ins. Save your work before switching because Codex Desktop can restart. A usage refresh can run while Codex stays open. Notifications, login items and Keychain access are subject to macOS permission prompts.
+
+The Mac app supports saved profiles, a menu-bar allowance, low-usage alerts, billing checks by consent, usage history, local images in Account Switch and encrypted backups. The in-Codex wallpaper overlay, floating widget, pointer indicator and Windows Hello require Windows. Mac previews have no in-place updater.
+
+## Storage and removal
+
+New Mac stores protect saved login copies with an encryption key stored in the user’s login Keychain. Temporary provider working directories are removed after use. The provider's active credential files stay where the provider manages them. The account index, images and usage history are readable to the current user. The browser bridge accepts structured commands from the bundled page and returns profile details without raw provider credentials.
+
+To remove the Chrome edition, remove the extension and run the included setup binary with `--uninstall` from the directory where the setup app was extracted.
 
 ```sh
-rustup target add x86_64-apple-darwin aarch64-apple-darwin
-cargo check --manifest-path connector/Cargo.toml --locked --target x86_64-apple-darwin --target aarch64-apple-darwin
-python3 tools/macos.py
+"Account Switch Setup.app/Contents/MacOS/account-switch" --uninstall
 ```
 
-The script builds both release targets, combines them with Apple's `lipo`, verifies both architectures and writes a local setup bundle under `build/macos/`. Use `--out` to select a new folder for a repeat build. The script performs no distribution signing, notarization, upload or installation. Use a trusted local source build for development. Leave system protections enabled.
+Unregistering preserves accounts. To erase saved profiles, use **Settings → Security & backups → Erase local profiles** before uninstalling. Keep any backups you need safe. Removing the Keychain entry while you still have protected saved copies can prevent access to them. Disable launch at login before deleting the desktop app.
 
-## Private test plan
+## Build and check
 
-1. Use a separate macOS test user. Load the source `extension` folder in Chrome Developer mode. Try the demo first.
-2. Verify the setup binary with `"build/macos/Account Switch Setup 0.2.1.app/Contents/MacOS/account-switch" --check`. Compare the reported extension ID with the ID in Chrome. The default comes from the development manifest key. For an independently assigned ID build with `--extension-id` and the exact matching value.
-3. Open the locally built setup bundle, verify the extension ID and approve the per-user installation. Reopen the popup and check the connection. Test cancellation before registering a login.
-4. With an authorized test profile, verify registration of a single file-based ChatGPT login, provider sign-in and usage. Leave automatic reset use off. Finish tasks before testing a confirmed Desktop restart. Start with forced exit disabled. Verify the selected account in Desktop and a new CLI session. Test Antigravity separately using the CLI and Keychain.
-5. Remove test profiles where possible. Run the **original setup binary** with `--uninstall` to unregister the connector. This preserves saved profile copies and the live provider logins. If needed, remove only the Account Switch data directory after closing the connector.
+Use a Mac with Xcode, Python 3.11 or later and Rust stable. From the repository root, use a new build directory.
 
-## Storage and limitations
+```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+cargo test --manifest-path connector/Cargo.toml --locked --features desktop
+cargo test --manifest-path connector/Cargo.toml --locked
+python3 -B tools/macos.py --out build/macos
+cd build/macos
+shasum -a 256 -c SHA256SUMS-macOS.txt
+```
 
-- The Windows overlay, tray, usage widget, DPAPI, PIN, Windows Hello and startup folder picker are unavailable on this Mac build. The Chrome interface can still display profile pictures and charts. Native color support depends on the app version. Test it on a Mac before relying on it.
+The [Mac workflow](../.github/workflows/mac-tests.yml) runs on separate Intel and Apple silicon hosts. It compiles the Swift shell with the macOS SDK, exercises Rust with both feature sets, combines both architectures, signs and verifies bundles and checks the extracted desktop app with a fresh empty store and the isolated demo. The checks do not exercise real provider logins, account changes, protected Keychain access across upgrades or a real user’s Login Items.
 
-- Chrome’s per-user native host manifest is `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.accountswitch.connector.json`.
-- The installed executable and saved profiles are under `~/Library/Application Support/Account Switch/connector` and `~/Library/Application Support/Account Switch/data`, respectively. Login files contain usable credentials. The connector uses restrictive file permissions, with no separate encryption of profile copies.
-- Cross-target type checking does not test linking, bundle launch, AppKit automation, Keychain access, Chrome registration, provider sign-in, usage, Desktop restart or removal. Test those on actual Macs before offering a macOS release.
-- A Mac release also needs platform-specific setup text, a verified download path, distribution signing and notarization, a matching store ID, updated privacy disclosures and a full round of release testing.
+## Distribution with a publisher identity
+
+`tools/macos.py` accepts `--identity` for a Developer ID Application certificate and `--notary-profile` for an existing Keychain profile. The latter sends the signed applications to Apple, waits for the result, staples the ticket and verifies it. Keep the signing credentials outside the repository. Use the [Apple notarization guide](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution) and test the final downloaded archives on a clean Mac before broad distribution.

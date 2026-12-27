@@ -1,8 +1,8 @@
 # Build and release guide
 
-All build commands write local files. These tools never submit listings or upload installers. Use a clean output directory for each distribution.
+Use a clean output directory for each distribution. Local builds never submit store listings. The optional signing and notarization steps contact the chosen timestamp service or Apple. GitHub Actions stores successful Mac packages as workflow artifacts.
 
-## Build the two public GitHub packages
+## Build the two Windows GitHub packages
 
 On a Windows x64 machine with Python 3.11+, Rust stable for `x86_64-pc-windows-gnu`, MinGW-w64, and the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), run the following from the project root. Put Cargo, GCC and the MinGW resource compiler on PATH.
 
@@ -10,7 +10,7 @@ On a Windows x64 machine with Python 3.11+, Rust stable for `x86_64-pc-windows-g
 python -B tools/github_release.py --out dist/github
 ```
 
-The script builds the connector first and the standalone application with `--features desktop` second. It checks version and edition, pins the x64 WebView2 loader from the [Microsoft SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47), bundles notices, runs isolated tests and generates SHA-256 checksums. The standalone app needs its adjacent loader DLL. Both executables are unsigned. Use the full packaging script for the desktop edition, since bare Cargo builds on GNU do not copy that DLL automatically.
+The script builds the connector first and the standalone application with `--features desktop` second. It checks version and edition, pins the x64 WebView2 loader from the [Microsoft SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47), bundles notices, runs isolated tests and generates SHA-256 checksums. The standalone app needs its adjacent loader DLL. The default build creates unsigned executables. Use the full packaging script for the desktop edition, since bare Cargo builds on GNU do not copy that DLL automatically.
 
 | Output | Contents |
 | --- | --- |
@@ -22,6 +22,20 @@ The script builds the connector first and the standalone application with `--fea
 The download link points to the versioned asset in this repository. Forks can use `--repo https://github.com/OWNER/REPO` to change the host at build time. A separately distributed fork should also use its own Chrome identity, native host, and storage folder. Set up a different store signing flow for the Chrome Web Store. Never submit the GitHub ZIP as a store package.
 
 The desktop switch engine runs inside the same process as the native Win32 shell. The embedded page uses a restricted local origin. Use `Account-Switch-Desktop.exe --demo` for fictional accounts, or `--check-desktop` and `--check-demo` to run the hidden startup checks without changing saved profiles.
+
+## Signed Windows releases
+
+Use the publisher’s own Windows code-signing certificate and a trusted timestamp service. Run `tools/sign_windows.ps1` separately on the extracted `Account-Switch-Desktop.exe` and the companion `Account-Switch-Setup.exe`, using the same `-OutputFolder`, `-Thumbprint`, `-TimestampUrl` and `-SignTool`. The script writes new signed copies and refuses to replace existing files.
+
+```powershell
+python -B tools/github_release.py --out dist/signed-github --signed-dir dist/signed-pair --publisher $env:AS_SIGNER
+```
+
+The packager stages both binaries in an isolated directory with the pinned WebView2 loader. It checks Windows trust, certificate thumbprint, timestamp, version, extension ID and edition. Compare checksums and test the extracted archives before publishing. Never ship signing keys in an archive.
+
+## Mac packages
+
+Follow [the Mac build guide](MACOS.md) on a Mac with Xcode and both Rust targets. The Mac workflow checks native Intel and Apple silicon, compiles the two universal bundles, verifies code integrity and runs the WebKit checks against an empty store and a fictional demo. The default artifacts are development previews with ad hoc signatures.
 
 ## Rebuild the private Windows package
 

@@ -1,4 +1,32 @@
-# Windows discovery and local switch benchmarks
+# Account Switch performance
+
+## 0.4.0 observed live refresh
+
+One manual refresh in the Windows desktop build returned updated readings for all five saved Codex profiles without any profile errors. The first completed reading came **2.16 seconds** after the active account’s Codex CLI process started. The last reading was saved at **2.55 seconds**. This interval is measured from the OS process creation time to the account timestamps and the local index write. It excludes time before the reader starts and the final UI paint. The interface timer was unavailable. No second live refresh or direct comparison with another app was performed.
+
+No account was switched. Live billing, automatic resets, monitoring and automatic switching were disabled. Individual results depend on the network and provider.
+
+## 0.4.0 usage refresh on Windows x64
+
+The same Rust engine read five fictional profiles on one Windows laptop. A disposable provider executable used the usual JSON Lines protocol, waiting 180 ms for four replies and 520 ms for the fifth. The control ran the same accounts individually. The parallel run started a full batch and polled the Rust state every 15 ms. Both used the real file store, credential checks, Windows DPAPI staging and process launches. The first result here is the first partial state observed by the benchmark. The interface normally polls every 120 ms.
+
+| Run | Serial control | First result in parallel | All five in parallel |
+| --- | ---: | ---: | ---: |
+| 1 | 1,746 ms | 268 ms | 632 ms |
+| 2 | 1,747 ms | 266 ms | 629 ms |
+| 3 | 1,751 ms | 254 ms | 661 ms |
+| Median | **1,747 ms** | **266 ms** | **632 ms** |
+
+That is 63.8% less elapsed time in the simulated workload. The control uses our own code. The upstream switcher can also overlap independent requests. This exercise measures neither program against a live provider. Network conditions, provider limits, token renewal and system load affect real readings.
+
+Run this from the repository root with Rust installed.
+
+```powershell
+cargo test --manifest-path connector/Cargo.toml --features desktop --locked five_profile_refresh -- --nocapture
+```
+
+The fixture also checks that a second click makes a fresh request, a changed login file retires the warm process, and a failed account keeps its last reading without interfering with the active login. The test has no provider connection and does not need a real account.
+
 
 ## 0.3.0 GitHub release
 

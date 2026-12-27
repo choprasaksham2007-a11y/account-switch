@@ -402,9 +402,16 @@ appearanceTheme = "system"
                 for a in rpc({'op':'status'})['accounts']:
                     is_sam=a['email']=='sam@example.test'
                     assert a['style']['intensity']==(strength if is_sam else 50)
+                    assert a['style']['overlay']==(strength>0 if is_sam else True)
                     assert a['style']['preset']==expected[a['email'].split('@')[0]][0]
                 row=page.locator('.profile:not(.active)').filter(has_text='sam').first
                 assert row.locator('.saved-opacity').inner_text()==str(strength)+'%'
+            select_strength(0)
+            assert open_sam().input_value()=='0'
+            assert not page.locator('input[name=overlay]').is_checked()
+            page.reload()
+            check('jules')
+            print('PASS 0% survives reload with overlay off and picture retained for one profile')
             select_strength(17)
             slider=open_sam()
             assert slider.input_value()=='17'

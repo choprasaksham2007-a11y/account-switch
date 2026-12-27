@@ -25,6 +25,10 @@ Use the matched release build in an isolated Windows x64 test account with Chrom
 6. For Antigravity, use an installed compatible CLI and independently authorized test accounts. Save the current Antigravity login before adding another via the browser. Confirm the new identity in a fresh CLI session. Codex Desktop should stay open.
 7. Remove an inactive profile in **Account details**. Reopen the extension and verify that the local copy is gone. For full cleanup see [retention and deletion](PRIVACY.md#retention-and-deletion).
 
+## Check usage and billing
+
+Use a fresh local store. Live billing and monitoring should both be off. Run a manual refresh on authorized test accounts. Each completed reading appears independently and repeated clicks during the same check share the running batch. Cancel the optional live billing consent dialog and verify the option stays off. If you authorize the test, enable it and verify that the native connector requests subscription information only from chatgpt.com. Turn it off to clear the live cache. A provider can withhold plan details.
+
 ## Check new profile features
 
 - Open the real side panel and dashboard. Set a distinct preset for each test profile. Turn on **Show image over Codex** on only one of them. Bring Codex to the front, click through the picture, resize, switch to another program and return. Check privacy mode and locking. Leave a smaller app in front of Codex and check that only the visible part of Codex keeps its image. Minimizing Codex, privacy mode and locking must all hide it. Confirm that settings for one profile stay independent of the other.
@@ -45,5 +49,5 @@ For reviewer access, share the production test steps and any required access arr
 
 ## Verify the optional Windows picture
 
-With Codex in front, check that the selected account's picture is visible. Partially cover Codex with another app. Confirm the picture remains visible only on exposed parts of Codex. Check the opacity at a low value and at 50%, edit a different account and close its editor without saving, then confirm that the first picture remains. The active window should receive all typing and clicks. When switching profiles, confirm that the new picture follows the selected identity. Use **Hide personal details** to pause all pictures. In Settings, enable the optional ten-second countdown in the full dashboard and cancel once before the live restart.
+With Codex in front, check that the selected account's picture is visible. Partially cover Codex with another app. Confirm the picture remains visible only on exposed parts of Codex. Check the opacity at a low value and at 50%. Set it to 0%, save and reopen the editor. Confirm the overlay is off and the image is still available. Restore a low value. Edit a different account and close its editor without saving, then confirm that the first picture remains. The active window should receive all typing and clicks. When switching profiles, confirm that the new picture follows the selected identity. Use **Hide personal details** to pause all pictures. In Settings, enable the optional ten-second countdown in the full dashboard and cancel once before the live restart.
 

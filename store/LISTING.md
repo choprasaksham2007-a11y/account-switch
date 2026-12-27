@@ -23,9 +23,10 @@ Save your current login first, then add another account through your provider’
 Save your work and finish running tasks before you confirm a Codex switch. Codex Desktop can close and reopen. Forced exit is a separate option that can interrupt tasks and lose unsaved work. Start a new CLI session to use the selected account.
 
 • Give each profile a picture, color, folder, name and shortcut. Search by name, email or note. Pin favorites or reorder profiles.
-• On Windows, show one of five pictures or your own image at 1–50% opacity over your Codex window. Set opacity separately for each profile. When another app is in front, the picture stays on the visible part of Codex. You can still click through it. Use a low opacity for readability. Matching Codex colors apply when you switch.
+• On Windows, show one of five pictures or your own image at 0–50% opacity over your Codex window. Set opacity separately for each profile. When another app is in front, the picture stays on the visible part of Codex. You can still click through it. Use a low opacity for readability. Matching Codex colors apply when you switch.
+• Refresh up to five profiles at once. Results appear as they arrive, even if another account is slow.
 • Open the dashboard or side panel for usage charts, upcoming resets, profile health and recommendations. Each account has separate limits. Time estimates depend on recent usage.
-• See the five-hour reset clock and countdown on each account. Check weekly and 30-day reset dates, remaining allowances and available credits when reported. Subscription dates come from a sign-in snapshot.
+• See the five-hour reset clock and countdown on each account. Check weekly and 30-day reset dates, remaining allowances and available credits when reported. Read sign-in snapshots or enable optional live subscription checks. The connector contacts chatgpt.com directly for supported plan dates, renewal and payment status.
 • Optionally verify live Codex usage after switching, with the result saved in the local activity log.
 • Show the remaining percentage on the toolbar and choose an optional low quota reminder.
 • Use the tray or a floating usage widget while Chrome runs. Mask personal details when sharing your screen.
