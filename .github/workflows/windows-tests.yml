@@ -1,0 +1,151 @@
+name: Windows tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: pwsh
+
+env:
+  CARGO_TERM_COLOR: never
+  PYTHONUTF8: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONUNBUFFERED: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  rust:
+    name: Rust / ${{ matrix.edition }}
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - edition: Desktop
+            features: --features desktop
+            setup: -Rust -Browser -WebView
+          - edition: Chrome connector
+            features: --no-default-features
+            setup: -Rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Windows dependencies
+        run: ./tools/ci_windows.ps1 ${{ matrix.setup }}
+      - name: Rust formatting
+        run: cargo fmt --manifest-path connector/Cargo.toml --all --check
+      - name: Clippy with warnings denied
+        run: cargo clippy --manifest-path connector/Cargo.toml --locked --all-targets ${{ matrix.features }} -- -D warnings
+      - name: Unit tests
+        run: cargo test --manifest-path connector/Cargo.toml --locked ${{ matrix.features }}
+      - name: Desktop UI and translations
+        if: matrix.edition == 'Desktop'
+        run: python tests/desktop_ui_qa.py
+      - name: WebView2 switch and return with isolated profiles
+        if: matrix.edition == 'Desktop'
+        run: python tests/desktop_flow_qa.py
+      - name: Optimized local transaction benchmark
+        if: matrix.edition == 'Chrome connector'
+        run: cargo test --manifest-path connector/Cargo.toml --release --locked codex::tests::benchmark_local_switch -- --ignored --exact --nocapture
+
+  chrome:
+    name: Chrome / browser and service worker
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Chromium
+        run: ./tools/ci_windows.ps1 -Browser
+      - name: Worker permissions, shortcuts and automatic switching
+        run: node tests/worker_qa.js
+      - name: Download and update safeguards
+        run: node tests/update_qa.js
+      - name: Allowance calculations and recommendations
+        run: node tests/insights_qa.js
+      - name: Popup, sign-in and profile management
+        run: python tests/popup_qa.py
+      - name: Extension toolbar
+        run: python tests/toolbar_qa.py
+      - name: Reset countdowns and layout
+        run: python tests/design_qa.py
+      - name: Dashboard, side panel, privacy and backup
+        run: python tests/ui_next_qa.py
+      - name: Rehearse store screenshots with fictional profiles
+        run: python store/render.py --out build/ci-store
+
+  distribution:
+    name: Packages / Windows and Chrome
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up packaging and browser tests
+        run: ./tools/ci_windows.ps1 -Rust -Browser -WebView
+      - name: Build both ZIPs, extract them and check desktop startup
+        run: python tools/github_release.py --out dist/github
+      - name: Chrome to Rust, five encrypted accounts and simulated restarts
+        run: python tests/flow_qa.py dist/github/Account-Switch-Chrome-Windows-x64.zip
+      - name: Build the local download, demo and store test fixtures
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python tools/package.py --out dist/private --binary dist/github/Account-Switch-Setup.exe
+          python tools/guide.py dist/private
+      - name: ZIP integrity, permission scope and offline demo
+        run: python tests/release_qa.py dist/private
+      - name: Local setup guide
+        run: python tests/guide_qa.py dist/private
+      - name: Offline demo interface
+        run: python tests/ui_next_qa.py --demo dist/private/Account-Switch-Demo.html
+      - name: Connect Codex without a registered native host
+        run: python tests/private_qa.py dist/private/Account-Switch-Windows.zip --download-only
+      - name: Real connector framing and temporary native registration
+        run: python tests/private_qa.py dist/private/Account-Switch-Windows.zip --native
+      - name: Hosted download verification with in-memory installer bytes
+        run: python tests/hosted_qa.py dist/github/Account-Switch-Setup.exe
+      - name: Publisher metadata and unsigned build rejection
+        run: python tests/publisher_qa.py dist/private
+
+  installed:
+    name: Windows / Codex integration
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up native and browser tooling
+        run: ./tools/ci_windows.ps1 -Rust -Browser
+      - name: Compile connector and live test executables
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python tools/package.py --out dist/live
+          cargo test --manifest-path connector/Cargo.toml --locked --no-run
+      - name: Open the official Windows app on a clean runner without signing in
+        shell: powershell
+        run: ./tools/ci_codex.ps1
+      - name: Recognize the Codex process tree, window class and foreground bounds
+        run: cargo test --manifest-path connector/Cargo.toml --locked live_desktop -- --ignored --nocapture --test-threads=1
+      - name: Local CLI with a fresh, empty Codex home
+        run: cargo test --manifest-path connector/Cargo.toml --locked codex::rpc::tests::installed_cli_empty_home -- --exact --ignored
+      - name: Read-only comparison of native and PowerShell package discovery
+        run: python tests/discovery.py --connector dist/live/Account-Switch-Setup.exe
+      - name: Offscreen wallpaper and native switching fixture
+        run: python tests/flow_qa.py dist/live/Account-Switch-Windows.zip --check-layer

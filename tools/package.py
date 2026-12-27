@@ -35,6 +35,7 @@ def source():
     payload={}
     for area,patterns in {
         ".":["LICENSE","README.md",".gitignore"],
+        ".github/workflows":["*.yml"],
         "desktop":["*.js","*.txt"],
         "connector":["Cargo.toml","Cargo.lock","app.rc","build.rs","icon.ico","src/**/*.rs"],
         "docs":["*.md","windows-*.png","Dashboard.png","Narrow.png","Personalize.png","Usage.png"],"tools":["*.py","*.ps1"],"tests":["*.py","*.js"],

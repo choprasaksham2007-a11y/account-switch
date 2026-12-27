@@ -1,5 +1,7 @@
 # Account Switch
 
+[![Windows tests](https://github.com/choprasaksham2007-a11y/account-switch/actions/workflows/windows-tests.yml/badge.svg?branch=main)](https://github.com/choprasaksham2007-a11y/account-switch/actions/workflows/windows-tests.yml)
+
 **Switch Codex accounts on Windows, see when your limits reset and recognize each workspace by its wallpaper.** Choose the standalone Windows app or the Chrome extension. Both editions run the same local Rust engine.
 
 | [Windows desktop](https://github.com/choprasaksham2007-a11y/account-switch/releases/download/v0.3.0/Account-Switch-Desktop-Windows-x64.zip) | [Chrome extension + Windows connector](https://github.com/choprasaksham2007-a11y/account-switch/releases/download/v0.3.0/Account-Switch-Chrome-Windows-x64.zip) |

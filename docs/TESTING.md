@@ -1,5 +1,19 @@
 # Verification for Account Switch 0.3.0
 
+## GitHub Actions
+
+[Windows tests](https://github.com/choprasaksham2007-a11y/account-switch/actions/workflows/windows-tests.yml) runs on pushes to `main`, pull requests targeting `main` and manual requests from the Actions tab. Every job uses a new GitHub-hosted Windows VM. The workflow reads the repository and has no release, store, signing or account credentials.
+
+| Job | What runs |
+| --- | --- |
+| Rust / Desktop | Formatting, Clippy, Rust tests with the desktop feature, the desktop UI and a WebView2 switch-and-return fixture. |
+| Rust / Chrome connector | Formatting, Clippy, Rust tests without desktop features and an optimized synthetic login switch benchmark. |
+| Chrome / browser and service worker | JavaScript tests, headless Chromium, toolbar, popup, side panel, dashboard, translations, reset countdowns and store screenshot rendering. |
+| Packages / Windows and Chrome | Build and extract the desktop and Chrome editions, check the loader, test five fictional profiles, native messaging, local download, offline demo, store draft and publishing guards. |
+| Windows / Codex integration | Install the [official Windows package](https://learn.chatgpt.com/docs/enterprise/windows-deployment) in the VM only. Exercise process discovery, window detection, an empty CLI home, timing and the offscreen wallpaper layer. |
+
+Five Rust tests normally marked ignored require a specific environment. The workflow calls them separately in the connector benchmark and Windows integration jobs. Window detection uses the real application without signing in. Switch tests substitute local test files and process markers to avoid changing a provider account. The workflow does not publish the packages it builds.
+
 ## Windows x64 GitHub editions
 
 | Area | Checks performed |
