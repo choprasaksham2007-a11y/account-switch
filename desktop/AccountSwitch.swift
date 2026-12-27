@@ -22,7 +22,7 @@ final class Engine {
         task.arguments = [empty ? "--empty-worker" : "--desktop-worker"]
         task.standardInput = input
         task.standardOutput = output
-        task.standardError = FileHandle.nullDevice
+        task.standardError = empty ? FileHandle.standardError : FileHandle.nullDevice
         try task.run()
     }
 
@@ -61,6 +61,7 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     var browser: WKWebView!
     var window: NSWindow!
     var page: URL!
+    var selfCheck: String?
     var status: NSStatusItem?
     var ending = false
     var inFlight = 0
@@ -82,6 +83,18 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         NSApp.terminate(nil)
     }
 
+    func trace(_ step: String) {
+        if check { FileHandle.standardError.write(Data((step + "\n").utf8)) }
+    }
+
+    func matches(_ url: URL?) -> Bool {
+        guard let url, url.isFileURL, url.query == nil, url.fragment == nil,
+              url.host == page.host || (url.host ?? "").isEmpty && (page.host ?? "").isEmpty
+        else { return false }
+        return url.standardizedFileURL.resolvingSymlinksInPath().path ==
+            page.standardizedFileURL.resolvingSymlinksInPath().path
+    }
+
     func start() throws {
         guard let base = Bundle.main.resourceURL else { throw HostError.unavailable }
         let web = base.appendingPathComponent("dashboard", isDirectory: true)
@@ -92,8 +105,7 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         if check || demo { config.websiteDataStore = .nonPersistent() }
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "accountSwitch")
         if check {
-            let test = try String(contentsOf: web.appendingPathComponent("check.js"), encoding: .utf8)
-            config.userContentController.addUserScript(WKUserScript(source: test, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+            selfCheck = try String(contentsOf: web.appendingPathComponent("check.js"), encoding: .utf8)
         }
         let size = NSRect(x: 0, y: 0, width: 1040, height: 750)
         window = NSWindow(contentRect: size, styleMask: [.titled,.closable,.miniaturizable,.resizable],
@@ -107,6 +119,10 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         window.contentView = browser
         window.center()
         if check {
+            // WKWebView may suspend hidden, never-ordered windows. Exercise an
+            // actual rendered document on the runner, with an empty worker.
+            window.orderFront(nil)
+            trace("Starting the bundled Mac dashboard")
             DispatchQueue.main.asyncAfter(deadline: .now() + 40) { self.failure("The Mac interface self-check timed out.") }
         } else {
             setupMenus()
@@ -226,6 +242,7 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             let response = (try? worker.request(body)) ?? denied
             DispatchQueue.main.async {
                 self.inFlight -= 1
+                self.trace(response["ok"] as? Bool == true ? "Empty worker replied" : "Request failed")
                 var result = response
                 if response["ok"] as? Bool == true, var state = response["state"] as? Object, state["settings"] != nil {
                     if !self.check {
@@ -252,8 +269,13 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     func userContentController(_ userContentController: WKUserContentController,
         didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
-        guard message.frameInfo.isMainFrame, message.webView === browser, browser.url == page,
-              let body = message.body as? Object else { replyHandler(nil,"Invalid source"); return }
+        guard message.frameInfo.isMainFrame, message.webView === browser, matches(browser.url),
+              let body = message.body as? Object else {
+            replyHandler(nil,"Invalid source")
+            if check { failure("Rejected the local Mac self-check origin.") }
+            return
+        }
+        trace("Received a local WebKit message")
         if check, let ok = body["test"] as? Bool {
             replyHandler(true,nil)
             print(ok ? "Account Switch Mac self-check passed" : "Account Switch Mac self-check failed")
@@ -266,8 +288,23 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        let ok = action.targetFrame?.isMainFrame == true && action.request.url == page && action.request.httpMethod == "GET"
+        let ok = action.targetFrame?.isMainFrame == true && matches(action.request.url)
+            && (action.request.httpMethod ?? "GET") == "GET"
         decisionHandler(ok ? .allow : .cancel)
+        if check && !ok { failure("Blocked a navigation during the Mac self-check.") }
+    }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard check, let script = selfCheck else { return }
+        guard matches(webView.url) else { failure("Wrong dashboard file."); return }
+        selfCheck = nil
+        trace("Dashboard loaded. Checking the rendered page")
+        webView.evaluateJavaScript(script + "\n;true") { _, error in
+            if error != nil { self.failure("Could not start the dashboard check.") }
+            self.trace("Started the WebKit check script")
+        }
+    }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        failure("Unable to load the Account Switch dashboard.")
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         failure("Could not open the bundled interface.")
@@ -276,7 +313,7 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         failure("The Mac interface stopped. Reopen Account Switch.")
     }
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
-        guard !check, frame.isMainFrame, webView.url == page else {completionHandler(nil);return}
+        guard !check, frame.isMainFrame, matches(webView.url) else {completionHandler(nil);return}
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
         panel.canChooseDirectories = false

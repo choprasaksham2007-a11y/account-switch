@@ -1222,6 +1222,7 @@ function settingsPage(){
         startupControl(),
         windowsBuild()&&pref('tray',null,demo&&!native),
         native&&!mac&&pref('hideOnClose',null,!settings.tray),
+        windowsBuild()&&Object.hasOwn(settings,'highlightPointer')&&pref('highlightPointer',null,demo),
         native&&pref('badge',null,!trayAvailable,mac?'menuPercent':'trayPercent'),
         native&&pref('window',quotaWindows,!trayAvailable),native&&para(t('fallback')),
         native&&pref('low',levels,!trayAvailable||!settings.monitor),

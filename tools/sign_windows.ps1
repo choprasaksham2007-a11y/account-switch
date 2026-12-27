@@ -11,8 +11,8 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $inputFile = Get-Item -LiteralPath $Setup -ErrorAction Stop
-if ($inputFile.PSIsContainer -or $inputFile.Name -cne 'Account-Switch-Setup.exe') {
-    throw 'Choose the paired Account-Switch-Setup.exe.'
+if ($inputFile.PSIsContainer -or $inputFile.Name -cnotin @('Account-Switch-Setup.exe','Account-Switch-Desktop.exe')) {
+    throw 'Choose Account-Switch-Setup.exe or Account-Switch-Desktop.exe from the paired Windows build.'
 }
 if (!$TimestampUrl.IsAbsoluteUri -or $TimestampUrl.Scheme -ne 'https' -or $TimestampUrl.UserInfo -or $TimestampUrl.Fragment) {
     throw 'Use the trusted HTTPS RFC 3161 endpoint from the certificate issuer.'
@@ -26,7 +26,7 @@ $destination = [System.IO.Path]::GetFullPath((Join-Path -Path $OutputFolder -Chi
 if (Test-Path -LiteralPath $destination) {
     throw 'Use an empty destination folder for the signed file.'
 }
-if (!$PSCmdlet.ShouldProcess($destination, 'Sign and timestamp a copy of the Windows installer')) {return}
+if (!$PSCmdlet.ShouldProcess($destination, 'Sign and timestamp a copy of the Windows executable')) {return}
 [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($destination)) | Out-Null
 [System.IO.File]::Copy($inputFile.FullName, $destination, $false)
 & $tool sign /sha1 $Thumbprint /fd SHA256 /tr $TimestampUrl.AbsoluteUri /td SHA256 /d 'Account Switch' $destination

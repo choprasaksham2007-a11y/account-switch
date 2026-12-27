@@ -43,7 +43,8 @@ use windows_sys::Win32::{
         },
     },
     UI::WindowsAndMessaging::{
-        EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE,
+        EnumWindows, GW_OWNER, GWL_EXSTYLE, GetClassNameW, GetWindow, GetWindowLongPtrW,
+        GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE, WS_EX_TOOLWINDOW,
     },
 };
 
@@ -311,7 +312,7 @@ impl Live {
                 if e.raw_os_error() == Some(ERROR_INVALID_PARAMETER as i32) {
                     return Ok(None);
                 }
-                return Err(e.into());
+                return Err(e).context("Cannot identify a Desktop session.");
             }
             if session != expected_session {
                 return Ok(None);
@@ -335,13 +336,14 @@ impl Live {
             if WaitForSingleObject(raw, 0) == WAIT_OBJECT_0 {
                 return Ok(None);
             }
-            check(GetProcessTimes(raw, created, exited, kernel, user))?;
+            check(GetProcessTimes(raw, created, exited, kernel, user))
+                .context("Cannot read the Desktop creation time.")?;
             if QueryFullProcessImageNameW(raw, 0, path.as_mut_ptr(), &mut length) == 0 {
                 let e = io::Error::last_os_error();
                 if WaitForSingleObject(raw, 0) == WAIT_OBJECT_0 {
                     return Ok(None);
                 }
-                return Err(e.into());
+                return Err(e).context("Could not verify the Desktop image.");
             }
         }
         Ok(Some(Self {
@@ -373,10 +375,50 @@ impl Live {
     }
 }
 
+fn access_denied(error: &anyhow::Error) -> bool {
+    error
+        .downcast_ref::<io::Error>()
+        .and_then(io::Error::raw_os_error)
+        == Some(ERROR_ACCESS_DENIED as i32)
+}
+
+// A process may exit after Toolhelp enumerates it but before the system can
+// query its session. On access denied, confirm disappearance or retry exactly
+// once against a new snapshot. A persistent denial still aborts the switch.
+fn inspect_row<T>(
+    entry: &Row,
+    mut open: impl FnMut() -> Result<Option<T>>,
+    rescan: impl FnOnce() -> Result<Vec<Row>>,
+) -> Result<Option<T>> {
+    match open() {
+        Err(e) if access_denied(&e) => {
+            let again = rescan()?;
+            if !again.iter().any(|row| {
+                row.id == entry.id && row.parent == entry.parent && row.name == entry.name
+            }) {
+                return Ok(None);
+            }
+            open()
+        }
+        result => result,
+    }
+}
+fn inspect_process(row: &Row, session: u32) -> Result<Option<Live>> {
+    inspect_row(
+        row,
+        || Live::open(row.id, session, false),
+        || {
+            thread::sleep(Duration::from_millis(15));
+            snapshot()
+        },
+    )
+}
+
 fn roots(installs: &[Installation], rows: &[Row], session: u32) -> Result<Vec<Live>> {
     let mut found = Vec::new();
     for row in rows.iter().filter(|r| desktop_filename(&r.name)) {
-        if let Some(p) = Live::open(row.id, session, false)?
+        if let Some(p) =
+            inspect_process(row, session).context("Cannot verify a potential Desktop window.")?
             && matches_desktop(&p.image, p.application_id().as_deref(), installs)
         {
             found.push(p);
@@ -479,7 +521,7 @@ fn include_descendants(group: &mut Vec<Live>, rows: &[Row], session: u32) -> Res
                 if !known.insert(entry.id) {
                     continue;
                 }
-                match Live::open(entry.id, session, false) {
+                match inspect_process(entry, session) {
                     Ok(Some(child))
                         if is_descendant_match(entry, parent_id, started, child.started) =>
                     {
@@ -487,17 +529,13 @@ fn include_descendants(group: &mut Vec<Live>, rows: &[Row], session: u32) -> Res
                     }
                     Ok(_) => (),
                     Err(error) => {
-                        let denied = error
-                            .downcast_ref::<io::Error>()
-                            .and_then(io::Error::raw_os_error)
-                            == Some(ERROR_ACCESS_DENIED as i32);
-                        if !denied
+                        if !access_denied(&error)
                             || group[index].exited()?
                             || sequence_snapshot()
                                 .and_then(|buf| older_than_parent(&buf, parent_id, entry.id))
                                 != Some(true)
                         {
-                            return Err(error);
+                            return Err(error).context("Cannot verify a process related to Codex. Save work and quit Codex manually.");
                         }
                     }
                 }
@@ -508,13 +546,51 @@ fn include_descendants(group: &mut Vec<Live>, rows: &[Row], session: u32) -> Res
     Ok(())
 }
 
+struct ClosePlan<'a> {
+    group: &'a [Live],
+    desktop: &'a HashSet<u32>,
+}
+
+fn can_request_close(visible: bool, owned: bool, tool: bool, class: &[u16]) -> bool {
+    // Codex can minimize to the tray. Its hidden main Chromium window can
+    // still receive a normal close request. Never close an owned prompt or
+    // another hidden helper, even when it shares the main executable.
+    !owned
+        && !tool
+        && (visible
+            || class
+                .iter()
+                .copied()
+                .eq("Chrome_WidgetWin_1".encode_utf16()))
+}
+
 unsafe extern "system" fn send_close(hwnd: HWND, lparam: LPARAM) -> i32 {
-    // SAFETY: EnumWindows is synchronous and the set outlives enumeration.
-    let ids = unsafe { &*(lparam as *const HashSet<u32>) };
+    // EnumWindows is synchronous. Process handles stay pinned until the
+    // entire shutdown completes, including the hidden-window fallback.
+    let plan = unsafe { &*(lparam as *const ClosePlan<'_>) };
     let mut pid = 0;
     unsafe {
-        GetWindowThreadProcessId(hwnd, &mut pid);
-        if ids.contains(&pid) && IsWindowVisible(hwnd) != 0 {
+        if GetWindowThreadProcessId(hwnd, &mut pid) == 0 || !plan.desktop.contains(&pid) {
+            return 1;
+        }
+        let mut name = [0u16; 96];
+        let len = GetClassNameW(hwnd, name.as_mut_ptr(), name.len() as i32).max(0) as usize;
+        if !can_request_close(
+            IsWindowVisible(hwnd) != 0,
+            !GetWindow(hwnd, GW_OWNER).is_null(),
+            GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW != 0,
+            &name[..len],
+        ) {
+            return 1;
+        }
+        let mut current = 0;
+        if plan
+            .group
+            .iter()
+            .any(|p| p.id == pid && matches!(p.exited(), Ok(false)))
+            && GetWindowThreadProcessId(hwnd, &mut current) != 0
+            && current == pid
+        {
             PostMessageW(hwnd, WM_CLOSE, 0, 0);
         }
     }
@@ -663,8 +739,12 @@ fn stop_group(
     session: u32,
     force: bool,
 ) -> Result<()> {
+    let plan = ClosePlan {
+        group,
+        desktop: ids,
+    };
     unsafe {
-        check(EnumWindows(Some(send_close), ids as *const _ as LPARAM))?;
+        check(EnumWindows(Some(send_close), &plan as *const _ as LPARAM))?;
     }
     let timeout = if force {
         Duration::from_millis(1100)
@@ -740,12 +820,29 @@ pub fn reopen_desktop() -> Result<()> {
         .spawn()?;
     let started = Instant::now();
     let mut delay = Duration::from_millis(25);
+    let mut candidate: Option<(Live, Instant)> = None;
     while started.elapsed() < Duration::from_secs(15) {
-        if !roots(&installs, &snapshot()?, session)?.is_empty() {
-            return Ok(());
+        // A bootstrap process may exit immediately. Check that the same
+        // verified process survives startup before reporting a relaunch.
+        if let Some((app, appeared)) = candidate.as_ref() {
+            if app.exited()? {
+                candidate = None;
+            } else if appeared.elapsed() >= Duration::from_millis(170) {
+                return Ok(());
+            }
         }
-        thread::sleep(delay);
-        delay = (delay * 2).min(Duration::from_millis(200));
+        if candidate.is_none() {
+            candidate = roots(&installs, &snapshot()?, session)?
+                .into_iter()
+                .next()
+                .map(|app| (app, Instant::now()));
+        }
+        if candidate.is_some() {
+            thread::sleep(Duration::from_millis(35));
+        } else {
+            thread::sleep(delay);
+            delay = (delay * 2).min(Duration::from_millis(200));
+        }
     }
     bail!("Open Codex Desktop manually. No new Desktop process appeared.")
 }
@@ -753,6 +850,44 @@ pub fn reopen_desktop() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn recheck_distinguishes_exited_children_from_persistent_denials() -> Result<()> {
+        let row = |pid| Row {
+            id: pid,
+            parent: 7,
+            name: "example.exe".into(),
+        };
+        let deny = || -> Result<Option<u32>> {
+            Err(io::Error::from_raw_os_error(ERROR_ACCESS_DENIED as i32).into())
+        };
+        assert_eq!(inspect_row(&row(12), deny, || Ok(vec![row(14)]))?, None);
+        assert!(inspect_row(&row(12), deny, || Ok(vec![row(12)])).is_err());
+        let mut first = true;
+        let read = || {
+            if std::mem::take(&mut first) {
+                deny()
+            } else {
+                Ok(Some(12))
+            }
+        };
+        assert_eq!(inspect_row(&row(12), read, || Ok(vec![row(12)]))?, Some(12));
+        assert_eq!(
+            inspect_row(&row(12), || Ok(Some(12)), || panic!())?,
+            Some(12)
+        );
+        Ok(())
+    }
+    #[test]
+    fn graceful_close_accepts_hidden_main_but_ignores_helpers_and_prompts() {
+        let main = "Chrome_WidgetWin_1".encode_utf16().collect::<Vec<_>>();
+        assert!(can_request_close(false, false, false, &main));
+        assert!(can_request_close(true, false, false, &main));
+        assert!(!can_request_close(false, false, false, &[]));
+        assert!(!can_request_close(true, true, false, &main));
+        assert!(!can_request_close(true, false, true, &main));
+        assert!(!can_request_close(false, false, false, &main[1..]));
+    }
+
     #[test]
     fn sequence_fallback_requires_positive_evidence_of_reuse() {
         let mut data = [48u64, 12, 1, 200, 0, 0, 0, 18, 12, 100, 0, 0];

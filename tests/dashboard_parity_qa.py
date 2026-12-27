@@ -7,6 +7,7 @@ import argparse
 import json
 from functools import partial
 from http.server import ThreadingHTTPServer
+import base64
 from pathlib import Path
 from threading import Thread
 
@@ -16,6 +17,11 @@ from ui_next_qa import ROOT, Silent
 
 # This adapter returns only the public metadata the native host supplies. Use
 # the real UI, the demo's fictional identities, and the bundled scene artwork.
+ART = "data:image/jpeg;base64," + base64.b64encode((ROOT/"assets"/"summit.jpg").read_bytes()).decode("ascii")
+
+class FixtureServer(ThreadingHTTPServer):
+    request_queue_size=64
+
 FIXTURE = r"""
 const {native,mac,language}=CONFIG;
 Object.defineProperty(navigator,'platform',{value:mac?'MacIntel':'Win32'});
@@ -26,6 +32,7 @@ async function initialize(){
     const {demoState}=await import('./demo.js');
     const date=minutes=>new Date(Date.now()+minutes*60000).toISOString();
     const state=demoState({language,monitor:true,tray:false,rows:5},native);
+    state.settings.highlightPointer=false;
     state.platform=mac?'macos':'windows';
     state.capabilities.fastRefresh=true;
     state.security.encrypted=true;
@@ -39,14 +46,9 @@ async function initialize(){
     third.usage.credits='0.00';
     third.usage.resets=0;
     for(const a of state.accounts)delete a.pictures;
-    const img=new Image();
-    img.src='assets/summit.jpg';
-    await img.decode();
-    const canvas=document.createElement('canvas');
-    canvas.width=1100;
-    canvas.height=640;
-    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
-    window.art=canvas.toDataURL('image/jpeg',0.84);
+    // The real host returns a stored JPEG. Avoid a second HTTP request and
+    // a render-to-canvas round trip before every fixture status reply.
+    window.art=STORED_JPEG;
     window.model=state;
 }
 const api={id:'fixture',getManifest:()=>({version:'0.4.0'}),onMessage:{addListener(fn){window.eventFromHost=fn;}},
@@ -113,10 +115,17 @@ class Fixture:
         self.page.on('pageerror',lambda e:self.errors.append(str(e)))
         self.page.set_default_timeout(5000)
         config=dict(native=native,mac=mac,language=language)
-        self.page.add_init_script(FIXTURE.replace("CONFIG",json.dumps(config)))
+        self.page.add_init_script(FIXTURE.replace("CONFIG",json.dumps(config)).replace("STORED_JPEG",json.dumps(ART)))
         self.origin=origin
         self.page.goto(origin+surface)
-        self.loc('.hero .painted-wallpaper').wait_for()
+        try:
+            wallpaper=self.loc('.hero .painted-wallpaper')
+            wallpaper.wait_for(timeout=15000)
+            assert wallpaper.evaluate("async i=>{await i.decode();return i.naturalWidth>0;}")
+        except Exception:
+            print('Wallpaper failed',surface,width,language,self.errors,
+                  self.page.evaluate("window.messages?.map(m=>m.op)"))
+            raise
         self.fit()
 
     def loc(self,s):
@@ -182,6 +191,8 @@ def desktop_checks(browser,origin,path):
     s.click('Cancel')
     assert not page.evaluate("messages.some(m=>m.op==='subscription'||m.op==='settings')")
     s.consent('liveBilling')
+    s.control('highlightPointer').click()
+    assert page.evaluate('model.settings.highlightPointer===true')
     for name in ('low','window','badge','hideOnClose'):
         expect(s.control(name)).to_be_disabled()
     s.control('tray').click()
@@ -387,7 +398,7 @@ def main():
     folder=parser.parse_args().screenshots
     if folder:
         folder.mkdir(parents=True,exist_ok=True)
-    with ThreadingHTTPServer(('127.0.0.1',0),partial(Silent,directory=str(ROOT))) as server:
+    with FixtureServer(('127.0.0.1',0),partial(Silent,directory=str(ROOT))) as server:
         Thread(target=server.serve_forever,daemon=True).start()
         try:
             with sync_playwright() as pw:

@@ -57,6 +57,8 @@ pub struct Settings {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     hide_on_close: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    highlight_pointer: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     check_releases: bool,
     language: String,
     theme: String,
@@ -90,6 +92,7 @@ impl Default for Settings {
             restore_project: false,
             live_billing: false,
             hide_on_close: false,
+            highlight_pointer: false,
             check_releases: false,
             language: "system".into(),
             theme: "system".into(),
@@ -353,6 +356,7 @@ impl Index {
         options["liveBilling"] = settings.live_billing.into();
         options["checkReleases"] = settings.check_releases.into();
         options["hideOnClose"] = settings.hide_on_close.into();
+        options["highlightPointer"] = settings.highlight_pointer.into();
         json!({"version":VERSION,"platform":std::env::consts::OS,"accounts":accounts,
             "capabilities":{"fastRefresh":true,"macProtection":cfg!(target_os="macos"),"zeroOpacity":true,"billing":true,"nativeDesktop":desktop,"startup":desktop,"updates":desktop},
             "startup":desktop && platform::startup_enabled(),
@@ -898,7 +902,10 @@ impl Store {
                 }
                 let switch_ms = started.elapsed().as_millis();
                 #[cfg(windows)]
-                if !automatic && db.accounts[i].provider == Provider::Codex && db.settings.tray {
+                if !automatic
+                    && db.accounts[i].provider == Provider::Codex
+                    && db.settings.highlight_pointer
+                {
                     crate::companion::locate();
                 }
                 let mut history_ok = self.record(&db, Some((id, switch_ms)), None).is_ok();

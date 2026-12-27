@@ -111,7 +111,7 @@ if ($s.Status -ne 'Valid' -or !$s.TimeStamperCertificate -or $s.SignerCertificat
     checked=subprocess.run(["powershell.exe","-NoProfile","-NonInteractive","-Command",checking],
                            env=env,capture_output=True,timeout=40)
     if checked.returncode:
-        raise SystemExit("Signed updates require the selected publisher's valid, timestamped Windows installer.")
+        raise SystemExit("Signed updates require the selected publisher's valid, timestamped Windows executable.")
 
 def binary(args, *, desktop=False):
     env=os.environ.copy()

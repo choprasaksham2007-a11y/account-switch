@@ -14,7 +14,10 @@ fn verify_parent() -> Result<()> {
         len > 0 && (len as usize) < bytes.len(),
         "Cannot verify the Mac desktop parent."
     );
-    let path = Path::new(std::ffi::OsStr::from_bytes(&bytes[..len as usize]));
+    let raw = &bytes[..len as usize];
+    let path = Path::new(std::ffi::OsStr::from_bytes(
+        raw.strip_suffix(&[0]).unwrap_or(raw),
+    ));
     let me = std::env::current_exe()?.canonicalize()?;
     let app = me.with_file_name("Account Switch");
     ensure!(

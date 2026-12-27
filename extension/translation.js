@@ -166,6 +166,7 @@ startup|Open at login|Apri all’accesso|登录时启动|Abrir al iniciar sesió
 startupEnable|Open Account Switch whenever you sign in to this computer?|Aprire Account Switch quando accedi al computer?|每次登录这台电脑时打开 Account Switch？|¿Abrir Account Switch cuando inicies sesión en este equipo?|इस कंप्यूटर पर साइन इन करते ही Account Switch खोलें?
 startupDisable|Stop opening Account Switch when you sign in to this computer?|Non aprire più Account Switch quando accedi al computer?|登录这台电脑时不再打开 Account Switch？|¿Dejar de abrir Account Switch cuando inicies sesión?|इस कंप्यूटर पर साइन इन करते ही Account Switch खुलना बंद करें?
 startupFailed|Couldn’t update startup. Check your computer’s login items.|Impossibile aggiornare l’avvio. Controlla gli elementi di login.|无法更改启动设置。请检查电脑的登录项。|No se pudo cambiar el inicio. Revisa los elementos de inicio de sesión.|स्टार्टअप अपडेट नहीं हुआ। कंप्यूटर की लॉगिन सेटिंग्स जाँचें।
+highlightPointer|Highlight my pointer after a switch|Evidenzia il puntatore dopo il cambio|切换后高亮鼠标指针|Resaltar el puntero tras cambiar|खाता बदलने पर माउस पॉइंटर दिखाएँ
 hideOnClose|Keep running in the tray when closed|Resta attivo nell’area di notifica alla chiusura|关闭窗口后在托盘中运行|Mantener en la bandeja al cerrar|विंडो बंद करने पर ट्रे में चालू रखें
 trayPercent|Show percentage in the tray|Mostra percentuale nell’area di notifica|在托盘中显示百分比|Mostrar porcentaje en la bandeja|ट्रे में प्रतिशत दिखाएँ
 menuBar|Menu bar|Barra dei menu|菜单栏|Barra de menús|मेन्यू बार

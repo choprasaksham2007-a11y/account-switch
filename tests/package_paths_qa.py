@@ -8,7 +8,7 @@ import unittest
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"tools"))
-from github_release import unpack_checked
+from github_release import unpack_checked, signed_pair, guide, EXE, DESKTOP
 
 
 class ReleasePaths(unittest.TestCase):
@@ -45,6 +45,19 @@ class ReleasePaths(unittest.TestCase):
                     unpack_checked(self.zip, self.root/"out")
                 self.assertEqual(list((self.root/"out").iterdir()), [])
                 self.assertFalse((self.root/"outside").exists())
+
+    def test_signing_failures_stop_distribution(self):
+        with self.assertRaises(SystemExit):
+            signed_pair(self.root, "invalid thumbprint", b"fixture")
+        (self.root/EXE).write_bytes(b"synthetic, not an executable")
+        with self.assertRaises(SystemExit):
+            signed_pair(self.root, "0"*40, b"fixture")
+        if os.name == "nt":
+            (self.root/DESKTOP).write_bytes(b"synthetic, not an executable")
+            with self.assertRaisesRegex(SystemExit, "timestamped"):
+                signed_pair(self.root, "0"*40, b"fixture")
+        self.assertIn(b"unsigned",guide("repo",True,None))
+        self.assertNotIn(b"unsigned",guide("repo",True,None,"0"*40))
 
     def test_conflicting_names(self):
         self.write_zip("extension/popup.js", "extension/./popup.js")

@@ -55,13 +55,15 @@ def loader(crates):
         raise SystemExit("Unexpected WebView2 loader. Check the SDK version before distributing.")
     return data
 
-def guide(repo, desktop, setup_hash):
+def guide(repo, desktop, setup_hash, signer=None):
+    trust = ("Windows publisher certificate " + signer + "." if signer
+             else "The Account Switch executables are unsigned.")
     boilerplate = f"""
 Account Switch {VERSION} for Windows x64 | {repo}
-Independent open-source project. The Account Switch executables are unsigned.
+Independent open-source project. {trust}
 Use only files you trust. Check SHA256SUMS.txt on the release page before running.
 Use your own accounts and follow each provider's rules. Never share login files,
-PINs or backup passphrases. Read the privacy notes before adding accounts:
+PINs or backup passphrases. Read the privacy notes before adding accounts at
 {repo}/blob/v{VERSION}/store/PRIVACY.md
 
 You need Codex Desktop and its CLI to switch Codex profiles. Both editions use
@@ -80,9 +82,11 @@ tasks. Save work first. Forced exit is optional and can lose unsaved data.
 2. Open {DESKTOP}. No Chrome extension, setup or administrator
    access is required. Choose Try the demo to explore with fictional profiles.
 3. Keep Account Switch open or minimized for the wallpaper overlay, widget,
-   tray and optional usage monitoring. Closing the manager ends those features.
-4. To update, close the app and extract the new version to a fresh folder.
-   Deleting this app folder leaves your saved profiles on the PC.
+   tray and optional usage monitoring. You can also enable Keep running in the
+   tray when closed. Choose Quit in the tray to stop it completely.
+4. To update, quit the app and extract the new version to a fresh folder.
+   Re-enable launch at login if you move it. Deleting the app folder leaves
+   your saved profiles on the PC.
 """
     else:
         steps = f"""ACCOUNT SWITCH  /  CHROME EXTENSION AND RUST CONNECTOR
@@ -145,11 +149,38 @@ def verify(out):
             assert data == {"demo":kind=="demo","desktop":True,"passed":True,"version":VERSION}
     print("Verified both editions and the isolated WebView2 dashboard and demo.")
 
+def signed_pair(folder, publisher, dll):
+    """Verify a matched, timestamped pair before running either executable.
+
+    Only the two fixed basenames enter a clean directory. Never launch a
+    signed program beside unverified DLLs in the publisher's signing folder.
+    """
+    if not publisher or not re.fullmatch(r"[a-fA-F0-9]{40}", publisher):
+        raise SystemExit("Supply the Windows publisher certificate thumbprint.")
+    with TemporaryDirectory(prefix="as-signed-") as tmp:
+        clean = Path(tmp)
+        (clean/DLL).write_bytes(dll)
+        for name in (EXE, DESKTOP):
+            path = folder / name
+            if not path.is_file() or path.is_symlink() or path.stat().st_size > 128*1024*1024:
+                raise SystemExit("Expected the two signed Windows executables.")
+            (clean/name).write_bytes(path.read_bytes())
+        args = Namespace(store_id=None, binary=clean/EXE, publisher=publisher)
+        setup = binary(args)
+        args.binary = clean/DESKTOP
+        desktop = binary(args, desktop=True)
+        return setup, desktop
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--out",type=Path,default=ROOT/"dist"/("github-"+VERSION))
     parser.add_argument("--repo",default=REPOSITORY,help="HTTPS GitHub repository that will host the setup")
+    parser.add_argument("--signed-dir",type=Path,help="Folder containing the two timestamped Account Switch executables")
+    parser.add_argument("--publisher",help="Windows signer certificate thumbprint for the pair")
     args = parser.parse_args()
+    if bool(args.signed_dir) != bool(args.publisher):
+        parser.error("Use --signed-dir and --publisher together.")
     if os.name != "nt" or not re.fullmatch(r"https://github\.com/[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+",args.repo):
         raise SystemExit("Use a Windows x64 build machine and a GitHub repository URL.")
     if MANIFEST["version"]!=VERSION:
@@ -162,7 +193,6 @@ def main():
     setup_url = f"{args.repo}/releases/download/v{VERSION}/{EXE}"
     chrome = extension(src, setup_url)
     params = Namespace(store_id=None, binary=None, publisher=None)
-    setup = binary(params)
     crates = metadata(True)
     dll = loader(crates)
     # GNU builds dynamically link the loader. It must also be present to run --check.
@@ -171,18 +201,22 @@ def main():
         search = CONNECTOR/search
     release = search/"release"
     release.mkdir(parents=True,exist_ok=True)
-    (release/DLL).write_bytes(dll)
-    desktop = binary(params,desktop=True)
+    if args.signed_dir:
+        setup, desktop = signed_pair(args.signed_dir, args.publisher, dll)
+    else:
+        setup = binary(params)
+        (release/DLL).write_bytes(dll)
+        desktop = binary(params,desktop=True)
     (out/EXE).write_bytes(setup)
     common = {"LICENSE.txt":src["LICENSE"],"DM-Sans-OFL.txt":src["extension/fonts/OFL.txt"]}
     archive(out/DESKTOP_ZIP, {
-        **common, DESKTOP:desktop, DLL:dll, "START HERE.txt":guide(args.repo,True,None),
+        **common, DESKTOP:desktop, DLL:dll, "START HERE.txt":guide(args.repo,True,None,args.publisher),
         "THIRD-PARTY-NOTICES.txt":third_party(crates),
         "WebView2-LICENSE.txt":src["desktop/WebView2-LICENSE.txt"],
         "WebView2-NOTICE.txt":src["desktop/WebView2-NOTICE.txt"],
     })
     archive(out/CHROME_ZIP, {
-        **common, EXE:setup, "START HERE.txt":guide(args.repo,False,sha(setup)),
+        **common, EXE:setup, "START HERE.txt":guide(args.repo,False,sha(setup),args.publisher),
         "THIRD-PARTY-NOTICES.txt":third_party(metadata(False)),
         **{"extension/"+n:b for n,b in chrome.items()},
     })
